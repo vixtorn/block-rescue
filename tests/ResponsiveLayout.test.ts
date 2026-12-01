@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { computeResponsiveLayout } from "../src/layout/ResponsiveLayout";
+
+const VIEWPORTS = [
+  { width: 320, height: 568, orientation: "portrait" },
+  { width: 360, height: 640, orientation: "portrait" },
+  { width: 390, height: 844, orientation: "portrait" },
+  { width: 412, height: 915, orientation: "portrait" },
+  { width: 768, height: 1024, orientation: "portrait" },
+  { width: 844, height: 390, orientation: "landscape" },
+  { width: 1440, height: 900, orientation: "landscape" },
+] as const;
+
+describe("ResponsiveLayout", () => {
+  it.each(VIEWPORTS)("keeps the board, tray, and buttons inside $width×$height", (viewport) => {
+    const layout = computeResponsiveLayout(viewport.width, viewport.height);
+
+    expect(layout.orientation).toBe(viewport.orientation);
+    expect(layout.board.width).toBe(layout.board.height);
+    expect(layout.board.x).toBeGreaterThanOrEqual(0);
+    expect(layout.board.y).toBeGreaterThanOrEqual(0);
+    expect(layout.board.x + layout.board.width).toBeLessThanOrEqual(viewport.width);
+    expect(layout.board.y + layout.board.height).toBeLessThanOrEqual(viewport.height);
+    expect(layout.tray.x).toBeGreaterThanOrEqual(0);
+    expect(layout.tray.y).toBeGreaterThanOrEqual(0);
+    expect(layout.tray.x + layout.tray.width).toBeLessThanOrEqual(viewport.width);
+    expect(layout.tray.y + layout.tray.height).toBeLessThanOrEqual(viewport.height);
+    if (viewport.orientation === "portrait") {
+      expect(layout.cat.x).toBeGreaterThanOrEqual(layout.locks.x + 134);
+    }
+    expect(layout.restartButton.x + layout.restartButton.width).toBeLessThanOrEqual(viewport.width);
+    expect(layout.resultButton.x + layout.resultButton.width).toBeLessThanOrEqual(viewport.width);
+  });
+});
