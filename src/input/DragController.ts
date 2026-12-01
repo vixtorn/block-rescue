@@ -1,10 +1,12 @@
 import { Container, Graphics } from "pixi.js";
 import { getPiece } from "../game/pieces";
 import { GameSession } from "../game/GameSession";
+import type { MoveResult } from "../game/GameSession";
 import type { PieceId, Position } from "../game/types";
 import type { Point, ResponsiveLayout } from "../layout/ResponsiveLayout";
 import { BoardView } from "../ui/BoardView";
 import { PIECE_COLORS, PieceTrayView } from "../ui/PieceTrayView";
+import { drawBlock } from "../ui/drawBlock";
 
 interface DragControllerOptions {
   readonly canvas: HTMLCanvasElement;
@@ -16,6 +18,8 @@ interface DragControllerOptions {
   readonly isUiPoint: (point: Point) => boolean;
   readonly activateUiPoint: (point: Point) => void;
   readonly onStateChanged: () => void;
+  readonly onInteract: () => void;
+  readonly onFeedback: (kind: "pickup" | "invalid" | "place", result?: MoveResult) => void;
 }
 
 export interface DragPreviewState {
@@ -41,6 +45,7 @@ export class DragController {
   private activeDrag: ActiveDrag | null = null;
   private activePointerId: number | null = null;
   private pendingUi = false;
+  private returning: { pieceId: PieceId; x: number; y: number; targetX: number; targetY: number; scale: number; age: number } | null = null;
 
   constructor(private readonly options: DragControllerOptions) {
     this.options.ghostLayer.addChild(this.ghost);
@@ -63,11 +68,29 @@ export class DragController {
     if (this.activeDrag) {
       this.options.trayView.show(this.activeDrag.pieceId);
     }
+    if (this.returning) this.options.trayView.show(this.returning.pieceId);
+    this.returning = null;
     this.activeDrag = null;
     this.activePointerId = null;
     this.pendingUi = false;
     this.ghost.clear();
     this.options.onStateChanged();
+  }
+
+  update(delta: number): void {
+    const returning = this.returning;
+    if (!returning) return;
+    returning.age += delta;
+    const t = Math.min(1, returning.age / 0.25);
+    const eased = 1 - (1 - t) ** 3;
+    this.ghost.position.set(returning.x + (returning.targetX - returning.x) * eased, returning.y + (returning.targetY - returning.y) * eased);
+    this.ghost.scale.set(1 + (returning.scale - 1) * eased);
+    this.ghost.alpha = 0.9;
+    if (t === 1) {
+      this.options.trayView.show(returning.pieceId);
+      this.returning = null; this.ghost.clear(); this.ghost.scale.set(1);
+      this.options.onStateChanged();
+    }
   }
 
   destroy(): void {
@@ -84,9 +107,11 @@ export class DragController {
     if (event.cancelable) {
       event.preventDefault();
     }
+    this.options.onInteract();
     if (this.activePointerId !== null || (event.pointerType === "mouse" && event.button !== 0)) {
       return;
     }
+    if (this.returning) this.cancel();
 
     const point = this.toScreenPoint(event);
     if (this.options.isUiPoint(point)) {
@@ -124,6 +149,7 @@ export class DragController {
       lastPoint: point,
     };
     this.options.trayView.hide(pieceId);
+    this.options.onFeedback("pickup");
     this.capturePointer(event.pointerId);
     this.updateDrag(point);
   };
@@ -164,13 +190,22 @@ export class DragController {
     if (drag.valid) {
       const result = this.options.session.placePiece(drag.pieceId, drag.anchor);
       if (result.accepted) {
+        this.options.onFeedback("place", result);
         this.options.trayView.show(drag.pieceId);
         this.finishDrag();
         this.options.onStateChanged();
         return;
       }
     }
-    this.cancel();
+    this.options.onFeedback("invalid");
+    const slot = this.options.trayView.getSlot(drag.pieceId);
+    if (slot) {
+      this.returning = { pieceId: drag.pieceId, x: this.ghost.x, y: this.ghost.y,
+        targetX: slot.pieceOrigin.x, targetY: slot.pieceOrigin.y,
+        scale: slot.cellSize / this.options.boardView.getCellSize(), age: 0 };
+      this.activeDrag = null; this.activePointerId = null;
+      this.options.onStateChanged();
+    } else this.cancel();
   };
 
   private readonly onPointerCancel = (event: PointerEvent): void => {
@@ -214,13 +249,11 @@ export class DragController {
     const grabX = (drag.grabCell.col + drag.grabFraction.x) * size;
     const grabY = (drag.grabCell.row + drag.grabFraction.y) * size;
     this.ghost.clear();
-    this.ghost.alpha = 0.86;
+    this.ghost.scale.set(1.04);
+    this.ghost.alpha = this.options.boardView.cellAtPoint(point) ? 0.48 : 0.9;
     this.ghost.position.set(point.x - grabX, point.y - grabY);
     for (const cell of getPiece(drag.pieceId).cells) {
-      this.ghost
-        .roundRect(cell.col * size + 1, cell.row * size + 1, size - 2, size - 2, Math.max(2, size * 0.12))
-        .fill(PIECE_COLORS[drag.pieceId])
-        .stroke({ color: 0xfff3db, width: Math.max(1.5, size * 0.06) });
+      drawBlock(this.ghost, cell.col * size + 1, cell.row * size + 1, size - 2, PIECE_COLORS[drag.pieceId]);
     }
   }
 

@@ -10,13 +10,15 @@ export class RescueHudView {
   private readonly objective = makeText("Clear 3 lines to rescue the cat", 13, 0xd1dbef, "center", "600");
   private readonly instruction = makeText("Drag blocks onto the board", 12, 0xaebbd1, "center", "600");
   private readonly restartLabel = makeText("RESTART", 12, 0xeaf1ff, "center", "800");
+  private readonly muteLabel = makeText("SOUND OFF", 10, 0xeaf1ff, "center", "800");
   private restartRect: Rect | null = null;
+  private muteRect: Rect | null = null;
 
   constructor() {
-    this.container.addChild(this.graphics, this.title, this.progress, this.objective, this.instruction, this.restartLabel);
+    this.container.addChild(this.graphics, this.title, this.progress, this.objective, this.instruction, this.restartLabel, this.muteLabel);
   }
 
-  render(layout: ResponsiveLayout, locksOpened: number, status: GameStatus): void {
+  render(layout: ResponsiveLayout, locksOpened: number, status: GameStatus, muted: boolean, time = 0): void {
     const { orientation } = layout;
     this.graphics.clear();
     this.title.style.fontSize = orientation === "portrait" ? (layout.width < 350 ? 21 : 23) : 20;
@@ -42,13 +44,22 @@ export class RescueHudView {
     );
     this.restartLabel.style.fontSize = orientation === "portrait" ? 11 : 10;
 
+    const mute = layout.trayMode === "row"
+      ? { x: layout.tray.x + layout.tray.width - 76, y: Math.min(layout.height - 32, layout.instruction.y + 22), width: 76, height: 28 }
+      : { x: layout.restartButton.x, y: layout.restartButton.y - 36, width: layout.restartButton.width, height: 28 };
+    this.muteRect = mute;
+    this.graphics.roundRect(mute.x, mute.y, mute.width, mute.height, 6).fill(0x263d60);
+    this.muteLabel.text = muted ? "SOUND OFF" : "SOUND ON";
+    this.muteLabel.position.set(mute.x + mute.width / 2, mute.y + mute.height / 2);
+
     this.drawLocks(layout.locks, locksOpened);
-    this.drawCat(layout.cat, status === "won");
+    this.drawCat(layout.cat, status === "won", locksOpened, time);
   }
 
   hitRestart(point: Point): boolean {
     return this.restartRect ? contains(this.restartRect, point) : false;
   }
+  hitMute(point: Point): boolean { return this.muteRect ? contains(this.muteRect, point) : false; }
 
   private drawLocks(origin: Point, locksOpened: number): void {
     for (let index = 0; index < 3; index += 1) {
@@ -71,14 +82,14 @@ export class RescueHudView {
     }
   }
 
-  private drawCat(rect: Rect, rescued: boolean): void {
+  private drawCat(rect: Rect, rescued: boolean, locksOpened: number, time: number): void {
     const x = rect.x;
     const y = rect.y;
     const width = rect.width;
     const height = rect.height;
     const centerX = x + width / 2;
-    const headY = y + height * 0.47;
-    const radius = Math.min(width, height) * 0.27;
+    const headY = y + height * 0.47 + Math.sin(time * (rescued ? 5 : 2)) * (rescued ? 2.5 : 0.7);
+    const radius = Math.min(width, height) * 0.32;
     const catX = rescued ? x + width * 0.62 : centerX;
 
     // Cage bars stay visible until the real session reaches its win state.
@@ -110,10 +121,18 @@ export class RescueHudView {
       .lineTo(catX + radius * 0.78, headY - radius * 0.35)
       .closePath()
       .fill(0xf3a27a);
-    this.graphics.circle(catX, headY, radius).fill(0xf3a27a);
-    this.graphics.circle(catX - radius * 0.34, headY - radius * 0.03, Math.max(1.2, radius * 0.08)).fill(0x20304c);
-    this.graphics.circle(catX + radius * 0.34, headY - radius * 0.03, Math.max(1.2, radius * 0.08)).fill(0x20304c);
-    this.graphics.circle(catX, headY + radius * 0.24, Math.max(1.2, radius * 0.08)).fill(0xd67e69);
+    this.graphics.ellipse(catX, headY + radius * 0.8, radius * 0.72, radius * 0.65).fill(0xde873f);
+    this.graphics.circle(catX, headY, radius).fill(0xf4a54f);
+    this.graphics.ellipse(catX, headY + radius * 0.36, radius * 0.48, radius * 0.3).fill(0xffd6a0);
+    const eyeHeight = time % 4 < 0.14 ? 0.8 : Math.max(1.2, radius * 0.08);
+    this.graphics.ellipse(catX - radius * 0.34, headY - radius * 0.03, Math.max(1.2, radius * 0.08), eyeHeight).fill(0x20304c);
+    this.graphics.ellipse(catX + radius * 0.34, headY - radius * 0.03, Math.max(1.2, radius * 0.08), eyeHeight).fill(0x20304c);
+    this.graphics.circle(catX, headY + radius * 0.24, Math.max(1.2, radius * 0.08)).fill(0xbd695b);
+    if (locksOpened > 0) {
+      this.graphics.moveTo(catX - radius * 0.18, headY + radius * 0.44)
+        .quadraticCurveTo(catX, headY + radius * (locksOpened > 1 ? 0.73 : 0.6), catX + radius * 0.18, headY + radius * 0.44)
+        .stroke({ color: 0x784638, width: 1.5 });
+    }
   }
 }
 

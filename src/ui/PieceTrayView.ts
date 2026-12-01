@@ -2,6 +2,7 @@ import { Container, Graphics, Text } from "pixi.js";
 import { getPiece, PIECE_IDS } from "../game/pieces";
 import type { PieceId, Position } from "../game/types";
 import type { Point, Rect, ResponsiveLayout } from "../layout/ResponsiveLayout";
+import { drawBlock } from "./drawBlock";
 
 export interface PieceSlot {
   readonly id: PieceId;
@@ -59,7 +60,7 @@ export class PieceTrayView {
       const columns = Math.max(...piece.cells.map((cell) => cell.col)) + 1;
       const rows = Math.max(...piece.cells.map((cell) => cell.row)) + 1;
       const cellSize = Math.min(
-        layout.trayMode === "row" ? 19 : 24,
+        layout.trayMode === "row" ? 26 : 29,
         (slot.width - 16) / columns,
         (slot.height - 28) / rows,
       );
@@ -85,10 +86,7 @@ export class PieceTrayView {
       for (const cell of piece.cells) {
         const x = pieceOrigin.x + cell.col * cellSize;
         const y = pieceOrigin.y + cell.row * cellSize;
-        this.graphics
-          .roundRect(x + 1, y + 1, cellSize - 2, cellSize - 2, Math.max(2, cellSize * 0.14))
-          .fill(PIECE_COLORS[pieceId])
-          .stroke({ color: 0xfff4dc, width: Math.max(1, cellSize * 0.06), alpha: 0.55 });
+        drawBlock(this.graphics, x + 1, y + 1, cellSize - 2, PIECE_COLORS[pieceId]);
       }
     });
   }

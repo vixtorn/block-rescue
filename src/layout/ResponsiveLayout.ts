@@ -30,6 +30,19 @@ export function computeResponsiveLayout(width: number, height: number): Responsi
   const safeHeight = Math.max(1, height);
   const orientation = safeWidth > safeHeight ? "landscape" : "portrait";
 
+  // A tall desktop has room for the same compact composition as a phone.
+  if (safeWidth > safeHeight && safeHeight >= 700) {
+    const contentWidth = Math.min(430, safeHeight * 0.55);
+    const base = computeResponsiveLayout(contentWidth, safeHeight);
+    const offset = (safeWidth - contentWidth) / 2;
+    const shift = <T extends Point>(value: T): T => ({ ...value, x: value.x + offset });
+    return { ...base, width: safeWidth, height: safeHeight, orientation: "landscape",
+      title: shift(base.title), restartButton: shift(base.restartButton), locks: shift(base.locks),
+      cat: shift(base.cat), objective: shift(base.objective), board: shift(base.board),
+      tray: shift(base.tray), instruction: shift(base.instruction), resultCard: shift(base.resultCard),
+      resultButton: shift(base.resultButton) };
+  }
+
   if (orientation === "portrait") {
     const boardSize = Math.min(safeWidth - 32, safeHeight * 0.48, 480);
     const contentHeight = boardSize + 12 + 88 + 8 + 20;
@@ -47,7 +60,7 @@ export function computeResponsiveLayout(width: number, height: number): Responsi
       title: { x: 16, y: 16 },
       restartButton: { x: safeWidth - 96, y: 12, width: 80, height: 36 },
       locks: { x: 16, y: 65 },
-      cat: { x: safeWidth < 370 ? safeWidth - 70 : safeWidth / 2 - 25, y: 57, width: 50, height: 48 },
+      cat: { x: safeWidth - 84, y: 48, width: 64, height: 60 },
       objective: { x: 12, y: 109, width: safeWidth - 24, height: 20 },
       board: { x: (safeWidth - boardSize) / 2, y: boardY, width: boardSize, height: boardSize },
       tray: { x: 16, y: trayY, width: safeWidth - 32, height: 88 },
@@ -84,7 +97,7 @@ export function computeResponsiveLayout(width: number, height: number): Responsi
     title: { x: leftX + 6, y: 20 },
     restartButton: { x: leftX + 6, y: safeHeight - 54, width: leftWidth - 12, height: 38 },
     locks: { x: leftX + 8, y: 78 },
-    cat: { x: leftX + (leftWidth - 68) / 2, y: 132, width: 68, height: 68 },
+    cat: { x: leftX + (leftWidth - 100) / 2, y: 112, width: 100, height: 96 },
     objective: { x: leftX + 6, y: 214, width: leftWidth - 12, height: 48 },
     board: { x: boardX, y: boardY, width: boardSize, height: boardSize },
     tray: { x: trayX, y: 24, width: trayWidth, height: safeHeight - 48 },

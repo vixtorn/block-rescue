@@ -1,6 +1,7 @@
 import { Container, Graphics } from "pixi.js";
 import type { Point, ResponsiveLayout } from "../layout/ResponsiveLayout";
 import type { BoardState, Position } from "../game/types";
+import { drawBlock } from "./drawBlock";
 
 export interface PlacementPreview {
   readonly cells: readonly Position[];
@@ -32,13 +33,10 @@ export class BoardView {
         const cellY = row * cellSize + gap;
         const cellWidth = cellSize - gap * 2;
         const occupied = board[row]?.[col] === true;
-        this.graphics
-          .roundRect(cellX, cellY, cellWidth, cellWidth, Math.max(2, cellSize * 0.1))
-          .fill(occupied ? 0x438ad8 : 0x40516d);
         if (occupied) {
-          this.graphics
-            .roundRect(cellX + 2, cellY + 2, Math.max(1, cellWidth - 4), Math.max(2, cellWidth * 0.13), 2)
-            .fill({ color: 0x80b9f2, alpha: 0.55 });
+          drawBlock(this.graphics, cellX, cellY, cellWidth, 0x438ad8);
+        } else {
+          this.graphics.roundRect(cellX, cellY, cellWidth, cellWidth, Math.max(2, cellSize * 0.08)).fill(0x40516d);
         }
       }
     }
