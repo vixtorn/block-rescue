@@ -34,6 +34,7 @@ test("initial board, invalid drop, preview, pointer cancellation, and resizing",
   await page.mouse.move(initial.layout.board.x + 4, initial.layout.board.y + 4);
   await expect.poll(async () => (await state(page)).preview?.valid).toBe(false);
   await page.mouse.up(); expect((await state(page)).boardRows).toEqual(initial.boardRows);
+  expect((await state(page)).boardColors).toEqual(initial.boardColors);
   await page.waitForTimeout(300);
   await page.mouse.move(slot.pieceOrigin.x + 5, slot.pieceOrigin.y + 5); await page.mouse.down();
   await page.locator("canvas").dispatchEvent("pointercancel", { pointerId: 1, pointerType: "mouse", bubbles: true });
@@ -62,6 +63,10 @@ test("resize cancels dragging and placement coordinates remain valid", async ({ 
   await page.mouse.move(slot.pieceOrigin.x + 5, slot.pieceOrigin.y + 5); await page.mouse.down();
   await page.setViewportSize({ width: 844, height: 390 }); await expect.poll(async () => (await state(page)).preview).toBeNull();
   await page.mouse.up(); await drag(page, "P1", 2, 1); expect((await state(page)).occupiedCells).toBe(40);
+  const after = await state(page);
+  expect(after.boardColors[2]?.[1]).toBe(0xf29a45);
+  expect(after.boardColors[3]?.[1]).toBe(0xf29a45);
+  expect(after.boardColors[0]?.[0]).toBeNull();
 });
 
 test("WebGL failure gives a readable fallback", async ({ page }) => {
@@ -116,7 +121,7 @@ test("mute suppresses new sources and survives failure and retry", async ({ page
   await open(page); await page.mouse.click(8,8);
   await expect.poll(async () => (await state(page)).audioState).toBe("ready");
   const s = await state(page);
-  await page.mouse.click(s.layout.tray.x + s.layout.tray.width - 38, Math.min(s.layout.height - 32, s.layout.instruction.y + 22) + 14);
+  await page.mouse.click(s.layout.tray.x + s.layout.tray.width - 22, 28);
   expect((await state(page)).muted).toBe(true);
   const count = await page.evaluate(() => (window as unknown as { oscillatorCount?: number }).oscillatorCount || 0);
   for (const [id,row,col] of loss) await drag(page,id,row,col);
@@ -168,14 +173,16 @@ test("two win and replay cycles each run one celebration", async ({ page }) => {
 
 test("win, full-board celebration and replay recording", async ({ browser }) => {
   test.setTimeout(120_000);
-  const dir = resolve("artifacts/p3-full-board"); mkdirSync(dir, { recursive: true });
+  const dir = resolve("artifacts/p3-premium"); mkdirSync(dir, { recursive: true });
   const context = await browser.newContext({ viewport: { width:390,height:844 }, recordVideo:{ dir, size:{width:390,height:844} } });
   const page = await context.newPage(); await open(page); const started = Date.now();
   await page.screenshot({ path:resolve(dir,"initial-portrait.png") });
-  await page.waitForTimeout(1600);
+  await page.screenshot({ path:resolve(dir,"cat-and-cage.png") });
+  await expect.poll(async () => (await state(page)).tutorialActive, { timeout:6000 }).toBe(true);
+  await page.screenshot({ path:resolve(dir,"new-tutorial-hand.png") });
   for (const [index, [id,row,col]] of win.entries()) {
     await drag(page,id,row,col);
-    if (index === 0) await page.screenshot({ path:resolve(dir,"first-placement.png") });
+    if (index === 0) await page.screenshot({ path:resolve(dir,"colored-pieces.png") });
     if (index === 4) await page.screenshot({ path:resolve(dir,"mid-game.png") });
     if (index === 7) await page.screenshot({ path:resolve(dir,"near-completion.png") });
     if (index < 8) await page.waitForTimeout(1000);
@@ -184,29 +191,35 @@ test("win, full-board celebration and replay recording", async ({ browser }) => 
   expect((await state(page)).status).toBe("won");
   expect((await state(page)).occupiedCells).toBe(64);
   expect((await state(page)).celebrationCount).toBe(1);
+  const colors = (await state(page)).boardColors.flat().filter(value => value !== null);
+  expect(new Set(colors).size).toBe(3);
   await page.screenshot({ path:resolve(dir,"full-board.png") });
   await page.waitForTimeout(1000); await page.screenshot({ path:resolve(dir,"cascading-clear.png") });
   expect((await state(page)).boardRows.every(row => row === "########")).toBe(true);
   await page.mouse.click(40,40);
   expect((await state(page)).occupiedCells).toBe(64);
   expect((await state(page)).celebrationCount).toBe(1);
-  await page.waitForTimeout(800); await page.screenshot({ path:resolve(dir,"cat-rescued.png") });
-  await page.waitForTimeout(800); await page.screenshot({ path:resolve(dir,"win-endcard.png") });
+  await expect.poll(async () => (await state(page)).celebrationAge, { intervals:[50] }).toBeGreaterThanOrEqual(1.7);
+  await page.screenshot({ path:resolve(dir,"cage-opening.png") });
+  await page.screenshot({ path:resolve(dir,"cat-rescued.png") });
+  await expect.poll(async () => (await state(page)).celebrationAge, { intervals:[50] }).toBeGreaterThanOrEqual(2.3);
+  await page.screenshot({ path:resolve(dir,"win-endcard.png") });
   expect((await state(page)).celebrationAge).toBeGreaterThanOrEqual(2.3);
   const result = await state(page); const button = result.layout.resultButton;
   await page.mouse.click(button.x + button.width/2, button.y + button.height/2);
   expect((await state(page)).progress).toBe(0);
+  expect((await state(page)).boardColors.flat().every(value => value === null)).toBe(true);
   const video = page.video(); await context.close(); if (video) copyFileSync(await video.path(),resolve(dir,"win.webm"));
 });
 
 test("failure and retry recording", async ({ browser }) => {
   test.setTimeout(90_000);
-  const dir = resolve("artifacts/p3-full-board"); mkdirSync(dir,{recursive:true});
+  const dir = resolve("artifacts/p3-premium"); mkdirSync(dir,{recursive:true});
   const context = await browser.newContext({ viewport:{width:390,height:844},recordVideo:{dir,size:{width:390,height:844}} });
   const page = await context.newPage(); await open(page);
   for (const [id,row,col] of loss) await drag(page,id,row,col);
   const failed = await state(page); expect(failed.status).toBe("lost");
-  await page.screenshot({path:resolve(dir,"failed.png")});
+  await page.screenshot({path:resolve(dir,"failed-retry.png")});
   const card = failed.layout.resultCard;
   await page.mouse.click(card.x + card.width - 50, card.y + 70);
   expect((await state(page)).status).toBe("playing"); expect((await state(page)).occupiedCells).toBe(37);
@@ -215,5 +228,7 @@ test("failure and retry recording", async ({ browser }) => {
   await page.screenshot({path:resolve(dir,"small-mobile.png")});
   await page.setViewportSize({width:844,height:390}); await expect.poll(async () => (await state(page)).layout.width).toBe(844);
   await page.screenshot({path:resolve(dir,"landscape.png")});
+  await page.setViewportSize({width:1440,height:900}); await expect.poll(async () => (await state(page)).layout.width).toBe(1440);
+  await page.screenshot({path:resolve(dir,"desktop.png")});
   const video=page.video(); await context.close(); if(video) copyFileSync(await video.path(),resolve(dir,"failure-retry.webm"));
 });

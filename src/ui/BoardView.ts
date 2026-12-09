@@ -12,10 +12,18 @@ export class BoardView {
   readonly container = new Container();
   private readonly graphics = new Graphics();
   private layout: ResponsiveLayout | null = null;
+  private colors: (number | null)[][] = Array.from({ length: 8 }, () => Array<number | null>(8).fill(null));
 
   constructor() {
     this.container.addChild(this.graphics);
   }
+
+  colorCells(cells: readonly Position[], color: number): void {
+    for (const { row, col } of cells) this.colors[row]![col] = color;
+  }
+
+  resetColors(): void { this.colors = Array.from({ length: 8 }, () => Array<number | null>(8).fill(null)); }
+  getColors(): (number | null)[][] { return this.colors.map(row => [...row]); }
 
   render(layout: ResponsiveLayout, board: BoardState, preview: PlacementPreview | null): void {
     this.layout = layout;
@@ -34,7 +42,7 @@ export class BoardView {
         const cellWidth = cellSize - gap * 2;
         const occupied = board[row]?.[col] === true;
         if (occupied) {
-          drawBlock(this.graphics, cellX, cellY, cellWidth, 0x438ad8);
+          drawBlock(this.graphics, cellX, cellY, cellWidth, this.colors[row]?.[col] ?? 0x438ad8);
         } else {
           this.graphics.roundRect(cellX, cellY, cellWidth, cellWidth, Math.max(2, cellSize * 0.08)).fill(0x40516d);
         }

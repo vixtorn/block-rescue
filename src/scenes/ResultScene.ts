@@ -1,10 +1,11 @@
-import { Container, Graphics, Text } from "pixi.js";
+import { Container, Graphics, Sprite, Text, type Texture } from "pixi.js";
 import type { GameStatus } from "../game/types";
 import type { Point, Rect, ResponsiveLayout } from "../layout/ResponsiveLayout";
 
 export class ResultScene {
   readonly container = new Container();
   private readonly graphics = new Graphics();
+  private readonly cat: Sprite;
   private readonly heading = new Text({
     text: "",
     style: { fontFamily: "Arial, sans-serif", fontSize: 28, fontWeight: "900", fill: 0xf6f8ff, align: "center" },
@@ -21,18 +22,21 @@ export class ResultScene {
   private replayRect: Rect | null = null;
   private readonly replayLabel = new Text({ text: "REPLAY", style: { fontFamily: "Arial, sans-serif", fontSize: 12, fontWeight: "700", fill: 0xeaf1ff } });
 
-  constructor() {
+  constructor(catTexture: Texture) {
+    this.cat = new Sprite(catTexture);
+    this.cat.anchor.set(0.5);
     this.heading.anchor.set(0.5);
     this.message.anchor.set(0.5);
     this.buttonLabel.anchor.set(0.5);
     this.replayLabel.anchor.set(0.5);
-    this.container.addChild(this.graphics, this.heading, this.message, this.buttonLabel, this.replayLabel);
+    this.container.addChild(this.graphics, this.cat, this.heading, this.message, this.buttonLabel, this.replayLabel);
     this.container.visible = false;
   }
 
   render(layout: ResponsiveLayout, status: GameStatus): void {
     this.graphics.clear();
     this.container.visible = status !== "playing";
+    this.cat.visible = status === "won";
     if (status === "playing") {
       this.buttonRect = null;
       this.replayRect = null;
@@ -47,16 +51,7 @@ export class ResultScene {
       .roundRect(card.x, card.y, card.width, card.height, 20)
       .fill(0x203858)
       .stroke({ color: won ? 0x73d6a3 : 0xff837a, width: 2 });
-    if (won) {
-      const cx = card.x + card.width / 2;
-      const cy = card.y - 6;
-      this.graphics.moveTo(cx - 26, cy - 10).lineTo(cx - 23, cy - 40).lineTo(cx - 3, cy - 24).closePath().fill(0xf4a54f);
-      this.graphics.moveTo(cx + 26, cy - 10).lineTo(cx + 23, cy - 40).lineTo(cx + 3, cy - 24).closePath().fill(0xf4a54f);
-      this.graphics.circle(cx, cy, 25).fill(0xf4a54f);
-      this.graphics.ellipse(cx, cy + 9, 13, 8).fill(0xffd6a0);
-      this.graphics.circle(cx - 9, cy - 3, 2).fill(0x20304c).circle(cx + 9, cy - 3, 2).fill(0x20304c);
-      this.graphics.circle(cx, cy + 6, 2).fill(0xbd695b);
-    }
+    if (won) { this.cat.width = 96; this.cat.height = 96; this.cat.position.set(card.x + card.width / 2, card.y - 10); }
     this.heading.text = won ? "CAT RESCUED!" : "FAILED";
     this.heading.style.fontSize = layout.width < 360 ? 24 : 28;
     this.heading.position.set(card.x + (won ? card.width / 2 : 70), card.y + (won ? 48 : 30));

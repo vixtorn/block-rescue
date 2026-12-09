@@ -18,7 +18,7 @@ interface DragControllerOptions {
   readonly isUiPoint: (point: Point) => boolean;
   readonly activateUiPoint: (point: Point) => void;
   readonly onStateChanged: () => void;
-  readonly onInteract: () => void;
+  readonly onInteract: (point: Point, trusted: boolean) => void;
   readonly onFeedback: (kind: "pickup" | "invalid" | "place", result?: MoveResult) => void;
 }
 
@@ -107,13 +107,13 @@ export class DragController {
     if (event.cancelable) {
       event.preventDefault();
     }
-    this.options.onInteract();
     if (this.activePointerId !== null || (event.pointerType === "mouse" && event.button !== 0)) {
       return;
     }
     if (this.returning) this.cancel();
 
     const point = this.toScreenPoint(event);
+    this.options.onInteract(point, event.isTrusted);
     if (this.options.isUiPoint(point)) {
       this.activePointerId = event.pointerId;
       this.pendingUi = true;

@@ -1,5 +1,9 @@
-import { Application } from "pixi.js";
+import { Application, Assets, type Texture } from "pixi.js";
 import { GameplayScene } from "../scenes/GameplayScene";
+import handUrl from "../assets/art/tutorial-hand.webp?url";
+import catUrl from "../assets/art/cat.webp?url";
+import cageBackUrl from "../assets/art/cage-back.webp?url";
+import cageDoorUrl from "../assets/art/cage-door.webp?url";
 
 export class GameApp {
   readonly application = new Application();
@@ -19,14 +23,18 @@ export class GameApp {
     });
 
     const canvas = this.application.canvas as HTMLCanvasElement;
-    canvas.setAttribute("aria-label", "Block Rescue: drag the pieces to clear lines and rescue the cat");
+    canvas.setAttribute("aria-label", "Block Rescue: fill the board with pieces to rescue the cat");
     canvas.setAttribute("role", "application");
     canvas.tabIndex = 0;
     canvas.style.touchAction = "none";
     canvas.style.userSelect = "none";
     root.replaceChildren(canvas);
 
-    this.scene = new GameplayScene(canvas, root.clientWidth, root.clientHeight);
+    const [handTexture, cat, cageBack, cageDoor] = await Promise.all(
+      [handUrl, catUrl, cageBackUrl, cageDoorUrl].map(url => Assets.load<Texture>(url)),
+    );
+    if (!handTexture || !cat || !cageBack || !cageDoor) throw new Error("Unable to load game artwork");
+    this.scene = new GameplayScene(canvas, root.clientWidth, root.clientHeight, handTexture, { cat, cageBack, cageDoor });
     this.application.stage.addChild(this.scene.container);
     this.application.ticker.add(this.update);
     this.resizeObserver = new ResizeObserver(() => {

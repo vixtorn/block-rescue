@@ -44,9 +44,12 @@ export function computeResponsiveLayout(width: number, height: number): Responsi
   }
 
   if (orientation === "portrait") {
-    const boardSize = Math.min(safeWidth - 32, safeHeight * 0.48, 480);
-    const contentHeight = boardSize + 12 + 88 + 8 + 20;
-    const boardY = Math.max(136, (safeHeight - contentHeight) / 2);
+    const tall = safeHeight >= 700;
+    const catSize = tall ? Math.min(130, safeHeight * 0.155) : Math.min(84, safeHeight * 0.15);
+    const catY = 42;
+    const progressY = catY + catSize + 6;
+    const boardSize = Math.min(safeWidth - 32, safeHeight * (tall ? 0.46 : 0.48), 480);
+    const boardY = Math.max(progressY + 38, (safeHeight - (boardSize + 100)) / 2);
     const trayY = boardY + boardSize + 12;
     const cardWidth = Math.min(safeWidth - 32, 420);
     const cardHeight = 190;
@@ -59,9 +62,9 @@ export function computeResponsiveLayout(width: number, height: number): Responsi
       orientation,
       title: { x: 16, y: 16 },
       restartButton: { x: safeWidth - 96, y: 12, width: 80, height: 36 },
-      locks: { x: 16, y: 65 },
-      cat: { x: safeWidth - 84, y: 48, width: 64, height: 60 },
-      objective: { x: 12, y: 109, width: safeWidth - 24, height: 20 },
+      locks: { x: safeWidth / 2 - 62, y: progressY },
+      cat: { x: (safeWidth - catSize) / 2, y: catY, width: catSize, height: catSize },
+      objective: { x: 12, y: progressY + 18, width: safeWidth - 24, height: 18 },
       board: { x: (safeWidth - boardSize) / 2, y: boardY, width: boardSize, height: boardSize },
       tray: { x: 16, y: trayY, width: safeWidth - 32, height: 88 },
       trayMode: "row",

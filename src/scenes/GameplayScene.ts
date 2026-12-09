@@ -1,4 +1,4 @@
-import { Container } from "pixi.js";
+import { Container, type Texture } from "pixi.js";
 import { GameSession } from "../game/GameSession";
 import { boardToRows } from "../game/level01";
 import type { GameStatus, PieceId } from "../game/types";
@@ -6,8 +6,8 @@ import { DragController } from "../input/DragController";
 import type { Point, ResponsiveLayout } from "../layout/ResponsiveLayout";
 import { computeResponsiveLayout } from "../layout/ResponsiveLayout";
 import { BoardView } from "../ui/BoardView";
-import { PieceTrayView } from "../ui/PieceTrayView";
-import { RescueHudView } from "../ui/RescueHudView";
+import { PieceTrayView, PIECE_COLORS } from "../ui/PieceTrayView";
+import { RescueHudView, type RescueTextures } from "../ui/RescueHudView";
 import { ResultScene } from "./ResultScene";
 import { TutorialView } from "../ui/TutorialView";
 import { EffectsController } from "../fx/EffectsController";
@@ -18,10 +18,10 @@ export class GameplayScene {
   readonly session = new GameSession();
   private readonly boardView = new BoardView();
   private readonly trayView = new PieceTrayView();
-  private readonly hudView = new RescueHudView();
-  private readonly resultScene = new ResultScene();
+  private readonly hudView: RescueHudView;
+  private readonly resultScene: ResultScene;
   private readonly ghostLayer = new Container();
-  private readonly tutorial = new TutorialView();
+  private readonly tutorial: TutorialView;
   private readonly effects = new EffectsController();
   private readonly audio = new AudioController();
   private readonly dragController: DragController;
@@ -30,8 +30,11 @@ export class GameplayScene {
   private celebrationCount = 0;
   private layout: ResponsiveLayout;
 
-  constructor(canvas: HTMLCanvasElement, width: number, height: number) {
+  constructor(canvas: HTMLCanvasElement, width: number, height: number, handTexture: Texture, rescueTextures: RescueTextures) {
     this.layout = computeResponsiveLayout(width, height);
+    this.tutorial = new TutorialView(handTexture);
+    this.hudView = new RescueHudView(rescueTextures);
+    this.resultScene = new ResultScene(rescueTextures.cat);
     this.container.addChild(
       this.boardView.container,
       this.trayView.container,
@@ -52,10 +55,17 @@ export class GameplayScene {
       isUiPoint: (point) => this.isUiPoint(point),
       activateUiPoint: (point) => this.activateUiPoint(point),
       onStateChanged: () => this.renderState(),
-      onInteract: () => { this.tutorial.interact(); this.audio.gesture(); },
+      onInteract: (point, trusted) => {
+        this.tutorial.interact();
+        if (trusted) {
+          if (this.session.status === "playing" && this.hudView.hitMute(point)) this.audio.controlGesture();
+          else this.audio.gesture();
+        }
+      },
       onFeedback: (kind, result) => {
         this.audio.play(kind);
         if (kind === "place" && result?.accepted) {
+          this.boardView.colorCells(result.placedCells, PIECE_COLORS[result.pieceId]);
           if (result.completedRows.length) this.audio.play("row");
           if (result.status === "won" && this.effects.age < 0) { this.celebrationCount++; this.effects.start(); this.audio.play("complete"); }
           if (result.status === "lost") this.audio.play("failure");
@@ -73,6 +83,7 @@ export class GameplayScene {
   reset(): void {
     this.dragController.cancel();
     this.effects.reset(); this.audio.stopVoices();
+    this.boardView.resetColors();
     this.celebrationCount = 0;
     this.tutorial.reset();
     this.elapsed = 0; this.hudElapsed = 0;
@@ -117,6 +128,7 @@ export class GameplayScene {
       celebrationAge: this.effects.age,
       celebrationCount: this.celebrationCount,
       boardRows: boardToRows(this.session.getBoard()),
+      boardColors: this.boardView.getColors(),
       remainingPieces: this.session.remainingPieceIds,
       layout: this.layout,
       traySlots: this.trayView.getSlots(),
@@ -124,6 +136,7 @@ export class GameplayScene {
       tutorialActive: this.tutorial.active,
       muted: this.audio.muted,
       audioState: this.audio.state,
+      audioDiagnostics: import.meta.env.DEV ? this.audio.diagnostics() : undefined,
     };
   }
 
@@ -146,9 +159,7 @@ export class GameplayScene {
   }
 
   private activateUiPoint(point: Point): void {
-    if (this.session.status === "playing" && this.hudView.hitMute(point)) {
-      this.audio.toggle(); this.renderState();
-    } else if (this.session.status !== "playing" && this.resultScene.hitButton(point)) {
+    if (this.session.status !== "playing" && this.resultScene.hitButton(point)) {
       this.reset();
     }
   }
@@ -162,6 +173,7 @@ export interface GameDebugSnapshot {
   readonly celebrationAge: number;
   readonly celebrationCount: number;
   readonly boardRows: readonly string[];
+  readonly boardColors: readonly (readonly (number | null)[])[];
   readonly remainingPieces: readonly PieceId[];
   readonly layout: ResponsiveLayout;
   readonly traySlots: readonly {
@@ -174,4 +186,5 @@ export interface GameDebugSnapshot {
   readonly tutorialActive: boolean;
   readonly muted: boolean;
   readonly audioState: "muted" | "ready" | "unavailable" | "waiting";
+  readonly audioDiagnostics?: ReturnType<AudioController["diagnostics"]>;
 }

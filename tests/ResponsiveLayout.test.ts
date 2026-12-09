@@ -26,7 +26,9 @@ describe("ResponsiveLayout", () => {
     expect(layout.tray.x + layout.tray.width).toBeLessThanOrEqual(viewport.width);
     expect(layout.tray.y + layout.tray.height).toBeLessThanOrEqual(viewport.height);
     if (viewport.orientation === "portrait") {
-      expect(layout.cat.x).toBeGreaterThanOrEqual(layout.locks.x + 134);
+      expect(layout.cat.y + layout.cat.height).toBeLessThanOrEqual(layout.locks.y);
+      expect(layout.locks.y + 14).toBeLessThanOrEqual(layout.board.y);
+      expect(layout.cat.x + layout.cat.width / 2).toBeCloseTo(viewport.width / 2);
     }
     expect(layout.restartButton.x + layout.restartButton.width).toBeLessThanOrEqual(viewport.width);
     expect(layout.resultButton.x + layout.resultButton.width).toBeLessThanOrEqual(viewport.width);

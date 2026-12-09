@@ -5,7 +5,7 @@ import type { BoardState, GameStatus, PieceId, Position } from "./types";
 
 export type MoveResult =
   | { readonly accepted: false; readonly reason: "game_over" | "piece_unavailable" | "invalid_placement" }
-  | { readonly accepted: true; readonly pieceId: PieceId; readonly completedRows: readonly number[];
+  | { readonly accepted: true; readonly pieceId: PieceId; readonly placedCells: readonly Position[]; readonly completedRows: readonly number[];
       readonly occupiedCells: number; readonly progress: number; readonly status: GameStatus };
 
 export class GameSession {
@@ -44,7 +44,8 @@ export class GameSession {
     const completedRows = after.flatMap((row, i) => row.every(Boolean) && !before[i]!.every(Boolean) ? [i] : []);
     if (this.occupiedCells === 64) this.currentStatus = "won";
     else if (!this.available.some(piece => this.grid.hasAnyPlacement(getPiece(piece).cells))) this.currentStatus = "lost";
-    return { accepted: true, pieceId: id, completedRows, occupiedCells: this.occupiedCells, progress: this.progress, status: this.status };
+    const placedCells = getPiece(id).cells.map(cell => ({ row: anchor.row + cell.row, col: anchor.col + cell.col }));
+    return { accepted: true, pieceId: id, placedCells, completedRows, occupiedCells: this.occupiedCells, progress: this.progress, status: this.status };
   }
   private countOccupied(): number { return this.grid.getBoard().reduce((n, row) => n + row.filter(Boolean).length, 0); }
 }
