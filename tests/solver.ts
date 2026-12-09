@@ -7,11 +7,10 @@ export interface Move { readonly id: PieceId; readonly row: number; readonly col
 export function solve(wanted: "won" | "lost"): Move[] | null {
   const seen = new Set<string>();
   const hints: readonly Move[] = [
-    { id: "P1", row: 2, col: 1 }, { id: "P2", row: 2, col: 2 },
-    { id: "P3", row: 2, col: 5 }, { id: "P4", row: 3, col: 3 },
-    { id: "P5", row: 3, col: 6 }, { id: "P6", row: 4, col: 3 },
-    { id: "P7", row: 5, col: 5 }, { id: "P8", row: 4, col: 4 },
-    { id: "P9", row: 4, col: 1 },
+    { id: "P1", row: 0, col: 0 }, { id: "P4", row: 7, col: 0 },
+    { id: "P2", row: 5, col: 0 }, { id: "P5", row: 0, col: 6 },
+    { id: "P3", row: 0, col: 3 }, { id: "P6", row: 3, col: 5 },
+    { id: "P7", row: 3, col: 0 },
   ];
   function search(path: Move[]): Move[] | null {
     const session = new GameSession();

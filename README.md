@@ -1,6 +1,6 @@
 # Block Rescue: Save the Cat!
 
-A portrait-first HTML5 playable prototype: fit nine fixed pieces into an 8×8 board to rescue a kitten. Pieces are replenished from a deterministic queue; an incomplete board with no legal move ends the game.
+A portrait-first HTML5 playable prototype: fit seven fixed pieces into an 8×8 board to rescue a kitten. Pieces are replenished from a deterministic queue; an incomplete board with no legal move ends the game.
 
 Built with TypeScript, PixiJS v8, Vite, Vitest and Playwright. The gameplay engine is independent of rendering.
 

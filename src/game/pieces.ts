@@ -12,8 +12,6 @@ export const PIECES: readonly PieceDefinition[] = [
   piece("P5", [[0,0],[0,1],[1,0],[1,1]]),
   piece("P6", [[0,0],[1,0],[1,1]]),
   piece("P7", [[0,0],[0,1],[0,2]]),
-  piece("P8", [[0,0],[0,1]]),
-  piece("P9", [[0,0],[0,1],[1,0],[1,1]]),
 ];
 export const PIECE_IDS: readonly PieceId[] = PIECES.map(({ id }) => id);
 const BY_ID = new Map(PIECES.map(p => [p.id, p]));

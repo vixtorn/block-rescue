@@ -4,12 +4,10 @@ import { resolve } from "node:path";
 
 export type Id = "P1" | "P2" | "P3" | "P4" | "P5" | "P6" | "P7" | "P8" | "P9";
 export const win: readonly (readonly [Id, number, number])[] = [
-  ["P1",2,1],["P2",2,2],["P3",2,5],["P4",3,3],["P5",3,6],
-  ["P6",4,3],["P7",5,5],["P8",4,4],["P9",4,1],
+  ["P1",0,0],["P4",7,0],["P2",5,0],["P5",0,6],["P3",0,3],["P6",3,5],["P7",3,0],
 ];
 export const loss: readonly (readonly [Id, number, number])[] = [
-  ["P1",2,1],["P4",2,2],["P5",2,4],["P6",2,6],
-  ["P7",4,1],["P8",4,4],["P9",4,6],["P2",5,1],
+  ["P1",0,0],["P4",0,6],["P3",0,3],["P2",5,0],["P6",3,5],["P7",3,0],
 ];
 export async function state(page: Page) { return page.evaluate(() => window.__blockRescueDebug!.getSnapshot()!); }
 export async function open(page: Page) { await page.goto("/"); await expect.poll(async () => page.evaluate(() => !!window.__blockRescueDebug?.getSnapshot())).toBe(true); }
@@ -27,11 +25,11 @@ test("initial board, invalid drop, preview, pointer cancellation, and resizing",
   const errors: string[] = []; page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
   await open(page); const initial = await state(page);
-  expect(initial.occupiedCells).toBe(37); expect(initial.progress).toBe(0);
+  expect(initial.occupiedCells).toBe(43); expect(initial.progress).toBe(0);
   expect(initial.remainingPieces).toEqual(["P1","P2","P3"]);
   const slot = initial.traySlots[0]!;
   await page.mouse.move(slot.pieceOrigin.x + 5, slot.pieceOrigin.y + 5); await page.mouse.down();
-  await page.mouse.move(initial.layout.board.x + 4, initial.layout.board.y + 4);
+  await page.mouse.move(initial.layout.board.x + initial.layout.board.width * 0.31, initial.layout.board.y + 4);
   await expect.poll(async () => (await state(page)).preview?.valid).toBe(false);
   await page.mouse.up(); expect((await state(page)).boardRows).toEqual(initial.boardRows);
   expect((await state(page)).boardColors).toEqual(initial.boardColors);
@@ -62,11 +60,11 @@ test("resize cancels dragging and placement coordinates remain valid", async ({ 
   await open(page); const s = await state(page); const slot = s.traySlots[0]!;
   await page.mouse.move(slot.pieceOrigin.x + 5, slot.pieceOrigin.y + 5); await page.mouse.down();
   await page.setViewportSize({ width: 844, height: 390 }); await expect.poll(async () => (await state(page)).preview).toBeNull();
-  await page.mouse.up(); await drag(page, "P1", 2, 1); expect((await state(page)).occupiedCells).toBe(40);
+  await page.mouse.up(); await drag(page, "P1", 0, 0); expect((await state(page)).occupiedCells).toBe(46);
   const after = await state(page);
-  expect(after.boardColors[2]?.[1]).toBe(0xf29a45);
-  expect(after.boardColors[3]?.[1]).toBe(0xf29a45);
-  expect(after.boardColors[0]?.[0]).toBeNull();
+  expect(after.boardColors[0]?.[0]).toBe(0xf29a45);
+  expect(after.boardColors[1]?.[0]).toBe(0xf29a45);
+  expect(after.boardColors[0]?.[2]).toBeNull();
 });
 
 test("WebGL failure gives a readable fallback", async ({ page }) => {
@@ -89,7 +87,7 @@ test("audio resumes after a gesture and produces a non-silent signal", async ({ 
   });
   await open(page); await page.mouse.click(8,8);
   await expect.poll(async () => (await state(page)).audioState).toBe("ready");
-  await drag(page,"P1",2,1);
+  await drag(page,"P1",0,0);
   const amplitude = await page.evaluate(async () => {
     const analyser = (window as unknown as { audioAnalyser: AnalyserNode }).audioAnalyser;
     const data = new Float32Array(analyser.fftSize); let peak = 0;
@@ -106,7 +104,7 @@ test("audio initialization failure leaves gameplay available and reports unavail
   });
   await open(page); await page.mouse.click(8,8);
   await expect.poll(async () => (await state(page)).audioState).toBe("unavailable");
-  await drag(page,"P1",2,1); expect((await state(page)).occupiedCells).toBe(40);
+  await drag(page,"P1",0,0); expect((await state(page)).occupiedCells).toBe(46);
 });
 
 test("mute suppresses new sources and survives failure and retry", async ({ page }) => {
@@ -153,8 +151,8 @@ test("repeated retries reuse one audio context", async ({ page }) => {
 test("touch pointer placement works with finger offset", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   const page = await context.newPage(); await open(page); const s = await state(page); const slot = s.traySlots[0]!; const size = s.layout.board.width / 8;
-  await page.evaluate(({x,y,tx,ty}) => { const canvas = document.querySelector("canvas")!; for (const [type,px,py] of [["pointerdown",x,y],["pointermove",tx,ty],["pointerup",tx,ty]] as const) canvas.dispatchEvent(new PointerEvent(type,{pointerId:9,pointerType:"touch",isPrimary:true,clientX:px,clientY:py,button:0,buttons:type === "pointerup" ? 0 : 1,bubbles:true,cancelable:true})); }, { x: slot.pieceOrigin.x + slot.cellSize / 2, y: slot.pieceOrigin.y + slot.cellSize / 2, tx:s.layout.board.x + 1.5 * size, ty:s.layout.board.y + 2.5 * size + Math.min(58,s.layout.height * 0.09) });
-  expect((await state(page)).occupiedCells).toBe(40); await context.close();
+  await page.evaluate(({x,y,tx,ty}) => { const canvas = document.querySelector("canvas")!; for (const [type,px,py] of [["pointerdown",x,y],["pointermove",tx,ty],["pointerup",tx,ty]] as const) canvas.dispatchEvent(new PointerEvent(type,{pointerId:9,pointerType:"touch",isPrimary:true,clientX:px,clientY:py,button:0,buttons:type === "pointerup" ? 0 : 1,bubbles:true,cancelable:true})); }, { x: slot.pieceOrigin.x + slot.cellSize / 2, y: slot.pieceOrigin.y + slot.cellSize / 2, tx:s.layout.board.x + 0.5 * size, ty:s.layout.board.y + 0.5 * size + Math.min(58,s.layout.height * 0.09) });
+  expect((await state(page)).occupiedCells).toBe(46); await context.close();
 });
 
 test("two win and replay cycles each run one celebration", async ({ page }) => {
@@ -184,8 +182,8 @@ test("win, full-board celebration and replay recording", async ({ browser }) => 
     await drag(page,id,row,col);
     if (index === 0) if (!process.env.P34_NO_CAPTURE) await page.screenshot({ path:resolve(dir,"colored-pieces.png") });
     if (index === 4) if (!process.env.P34_NO_CAPTURE) await page.screenshot({ path:resolve(dir,"mid-game.png") });
-    if (index === 7) if (!process.env.P34_NO_CAPTURE) await page.screenshot({ path:resolve(dir,"near-completion.png") });
-    if (index < 8) await page.waitForTimeout(1000);
+    if (index === 5) if (!process.env.P34_NO_CAPTURE) await page.screenshot({ path:resolve(dir,"near-completion.png") });
+    if (index < 6) await page.waitForTimeout(1000);
   }
   console.log(`Automated winning path ${Date.now() - started} ms`);
   expect((await state(page)).status).toBe("won");
@@ -222,7 +220,7 @@ test("failure and retry recording", async ({ browser }) => {
   if (!process.env.P34_NO_CAPTURE) await page.screenshot({path:resolve(dir,"failed-retry.png")});
   const card = failed.layout.resultCard;
   await page.mouse.click(card.x + card.width - 50, card.y + 70);
-  expect((await state(page)).status).toBe("playing"); expect((await state(page)).occupiedCells).toBe(37);
+  expect((await state(page)).status).toBe("playing"); expect((await state(page)).occupiedCells).toBe(43);
   if (!process.env.P34_NO_CAPTURE) await page.screenshot({path:resolve(dir,"retry.png")});
   await page.setViewportSize({width:320,height:568}); await expect.poll(async () => (await state(page)).layout.width).toBe(320);
   if (!process.env.P34_NO_CAPTURE) await page.screenshot({path:resolve(dir,"small-mobile.png")});

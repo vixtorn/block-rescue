@@ -4,7 +4,7 @@
 
 ## Creative brief
 
-An original, portrait-first, casual block puzzle playable for a Playable Factory portfolio. Place all pieces to fill an 8×8 board and rescue an orange cat. The guided playtime target is 25–40 seconds; measure actual play before making a performance claim. No copied game assets, additional levels, backend, accounts, score, store links, or random generation.
+An original, portrait-first, casual block puzzle playable for a Playable Factory portfolio. Place all pieces to fill an 8×8 board and rescue an orange cat. The guided playtime target is 15–30 seconds; measure actual play before making a performance claim. No copied game assets, additional levels, backend, accounts, score, store links, or random generation.
 
 ## Rules
 
@@ -18,20 +18,20 @@ An original, portrait-first, casual block puzzle playable for a Playable Factory
 
 ## Level 01
 
-`#` is occupied; `.` is empty. Coordinates are zero-indexed. Initially 37 cells are occupied and 27 are empty.
+`#` is occupied; `.` is empty. Coordinates are zero-indexed. Initially 43 cells are occupied and 21 are empty. Distinct piece-shaped pockets make the opening easier to read; legal mistakes can still cause a genuine loss.
 
 ```text
+.##..#..
+..#.##..
 ########
+...##.##
+#####..#
+...#####
 ########
-#......#
-#.......
-#.......
-#.......
-########
-########
+..######
 ```
 
-Nine fixed pieces (row, column offsets), in queue order:
+Seven fixed pieces (row, column offsets), in queue order:
 
 | ID | Offsets |
 |---|---|
@@ -42,10 +42,8 @@ Nine fixed pieces (row, column offsets), in queue order:
 | P5 | (0,0), (0,1), (1,0), (1,1) |
 | P6 | (0,0), (1,0), (1,1) |
 | P7 | (0,0), (0,1), (0,2) |
-| P8 | (0,0), (0,1) |
-| P9 | (0,0), (0,1), (1,0), (1,1) |
 
-Example winning anchors: P1 (2,1), P2 (2,2), P3 (2,5), P4 (3,3), P5 (3,6), P6 (4,3), P7 (5,5), P8 (4,4), P9 (4,1). The development-only solver validates winning and losing sequences using the real session and queue.
+Winning anchors: P1 (0,0), P4 (7,0), P2 (5,0), P5 (0,6), P3 (0,3), P6 (3,5), P7 (3,0). Losing anchors: P1 (0,0), P4 (0,6), P3 (0,3), P2 (5,0), P6 (3,5), P7 (3,0). Both are validated against the real session. The original nine-piece, 37-occupied-cell puzzle is preserved in the development-only `tests/fixtures/original-level.json`.
 
 ## Presentation and platform
 

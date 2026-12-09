@@ -32,12 +32,12 @@ export class TutorialView {
     const size = layout.board.width / 8;
     const startX = slot.pieceOrigin.x + slot.cellSize / 2;
     const startY = slot.pieceOrigin.y + slot.cellSize / 2;
-    const endX = layout.board.x + size * 1.5;
-    const endY = layout.board.y + size * 2.5;
+    const endX = layout.board.x + size * 0.5;
+    const endY = layout.board.y + size * 0.5;
     const x = startX + (endX - startX) * ease;
     const y = startY + (endY - startY) * ease;
     this.graphics.clear();
-    for (const [row, col] of [[2,1],[3,1],[3,2]]) {
+    for (const [row, col] of [[0,0],[1,0],[1,1]]) {
       this.graphics.roundRect(layout.board.x + col! * size + 3, layout.board.y + row! * size + 3, size - 6, size - 6, 4)
         .stroke({ color: 0xffe39d, width: 3, alpha: 0.8 });
     }
