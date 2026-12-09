@@ -27,6 +27,7 @@ export class GameplayScene {
   private readonly dragController: DragController;
   private elapsed = 0;
   private hudElapsed = 0;
+  private celebrationCount = 0;
   private layout: ResponsiveLayout;
 
   constructor(canvas: HTMLCanvasElement, width: number, height: number) {
@@ -51,15 +52,13 @@ export class GameplayScene {
       isUiPoint: (point) => this.isUiPoint(point),
       activateUiPoint: (point) => this.activateUiPoint(point),
       onStateChanged: () => this.renderState(),
-      onInteract: () => this.tutorial.interact(),
+      onInteract: () => { this.tutorial.interact(); this.audio.gesture(); },
       onFeedback: (kind, result) => {
         this.audio.play(kind);
         if (kind === "place" && result?.accepted) {
-          this.effects.play(result);
-          if (result.clearedRows.length + result.clearedColumns.length) {
-            this.audio.play("clear"); this.audio.play("unlock");
-          }
-          if (result.status === "won") this.audio.play("rescue");
+          if (result.completedRows.length) this.audio.play("row");
+          if (result.status === "won" && this.effects.age < 0) { this.celebrationCount++; this.effects.start(); this.audio.play("complete"); }
+          if (result.status === "lost") this.audio.play("failure");
         }
       },
     });
@@ -73,7 +72,8 @@ export class GameplayScene {
 
   reset(): void {
     this.dragController.cancel();
-    this.effects.reset();
+    this.effects.reset(); this.audio.stopVoices();
+    this.celebrationCount = 0;
     this.tutorial.reset();
     this.elapsed = 0; this.hudElapsed = 0;
     this.trayView.clearTransientState();
@@ -92,20 +92,30 @@ export class GameplayScene {
     this.hudElapsed += deltaSeconds;
     if (this.hudElapsed >= 1 / 15) {
       this.hudElapsed = 0;
-      this.hudView.render(this.layout, this.session.locksOpened, this.session.status, this.audio.muted, this.elapsed);
+      this.hudView.render(this.layout, this.session.progress, this.effects.age >= 1.65 ? this.session.status : "playing", this.audio.state, this.elapsed, Math.min(1, Math.max(0, (this.effects.age - 1.65) / 0.65)));
     }
     this.dragController.update(deltaSeconds);
+    const previousAge = this.effects.age;
     this.effects.update(deltaSeconds, this.layout);
-    this.tutorial.update(deltaSeconds, this.layout, this.trayView.getSlot("L3"),
-      this.session.status === "playing" && this.session.remainingPieceIds.includes("L3"),
+    if (this.session.status === "won" && previousAge >= 0 && previousAge < 2.3) {
+      if (previousAge < 0.85 && this.effects.age >= 0.85) this.audio.play("cascade");
+      if (previousAge < 1.65 && this.effects.age >= 1.65) { this.audio.play("cage"); this.audio.play("meow"); }
+      if (previousAge < 2.3 && this.effects.age >= 2.3) this.audio.play("victory");
+      this.renderState();
+    }
+    this.tutorial.update(deltaSeconds, this.layout, this.trayView.getSlot("P1"),
+      this.session.status === "playing" && this.session.remainingPieceIds.includes("P1"),
       this.dragController.getPreviewState() !== null);
   }
 
   getDebugSnapshot() {
     return {
       status: this.session.status,
-      locksOpened: this.session.locksOpened,
-      totalLinesCleared: this.session.totalLinesCleared,
+      occupiedCells: this.session.occupiedCells,
+      progress: this.session.progress,
+      queue: this.session.queuedPieceIds,
+      celebrationAge: this.effects.age,
+      celebrationCount: this.celebrationCount,
       boardRows: boardToRows(this.session.getBoard()),
       remainingPieces: this.session.remainingPieceIds,
       layout: this.layout,
@@ -113,27 +123,31 @@ export class GameplayScene {
       preview: this.dragController.getPreviewState(),
       tutorialActive: this.tutorial.active,
       muted: this.audio.muted,
+      audioState: this.audio.state,
     };
   }
 
   private renderState(): void {
-    this.boardView.render(this.layout, this.session.getBoard(), null);
+    const board = this.session.getBoard();
+    if (this.session.status === "won" && this.effects.age >= 0.85) {
+      const rows = Math.min(8, Math.floor((this.effects.age - 0.85) / 0.1) + 1);
+      for (let row = 0; row < rows; row++) board[row]!.fill(false);
+    }
+    this.boardView.render(this.layout, board, null);
     this.trayView.render(this.layout, this.session.remainingPieceIds);
-    this.hudView.render(this.layout, this.session.locksOpened, this.session.status, this.audio.muted);
-    this.resultScene.render(this.layout, this.session.status);
+    this.hudView.render(this.layout, this.session.progress, this.session.status === "won" && this.effects.age < 1.65 ? "playing" : this.session.status, this.audio.state, this.elapsed, Math.min(1, Math.max(0, (this.effects.age - 1.65) / 0.65)));
+    this.resultScene.render(this.layout, this.session.status === "won" && this.effects.age < 2.3 ? "playing" : this.session.status);
   }
 
   private isUiPoint(point: Point): boolean {
     return this.session.status === "playing"
-      ? this.hudView.hitRestart(point) || this.hudView.hitMute(point)
-      : this.resultScene.hitButton(point);
+      ? this.hudView.hitMute(point)
+      : (this.session.status === "lost" || this.effects.age >= 2.3) && this.resultScene.hitButton(point);
   }
 
   private activateUiPoint(point: Point): void {
     if (this.session.status === "playing" && this.hudView.hitMute(point)) {
       this.audio.toggle(); this.renderState();
-    } else if (this.session.status === "playing" && this.hudView.hitRestart(point)) {
-      this.reset();
     } else if (this.session.status !== "playing" && this.resultScene.hitButton(point)) {
       this.reset();
     }
@@ -142,8 +156,11 @@ export class GameplayScene {
 
 export interface GameDebugSnapshot {
   readonly status: GameStatus;
-  readonly locksOpened: number;
-  readonly totalLinesCleared: number;
+  readonly occupiedCells: number;
+  readonly progress: number;
+  readonly queue: readonly PieceId[];
+  readonly celebrationAge: number;
+  readonly celebrationCount: number;
   readonly boardRows: readonly string[];
   readonly remainingPieces: readonly PieceId[];
   readonly layout: ResponsiveLayout;
@@ -156,4 +173,5 @@ export interface GameDebugSnapshot {
   readonly preview: { readonly pieceId: PieceId; readonly anchor: { readonly row: number; readonly col: number }; readonly valid: boolean; readonly pointerType: string } | null;
   readonly tutorialActive: boolean;
   readonly muted: boolean;
+  readonly audioState: "muted" | "ready" | "unavailable" | "waiting";
 }

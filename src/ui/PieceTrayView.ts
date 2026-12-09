@@ -1,4 +1,4 @@
-import { Container, Graphics, Text } from "pixi.js";
+import { Container, Graphics } from "pixi.js";
 import { getPiece, PIECE_IDS } from "../game/pieces";
 import type { PieceId, Position } from "../game/types";
 import type { Point, Rect, ResponsiveLayout } from "../layout/ResponsiveLayout";
@@ -12,31 +12,21 @@ export interface PieceSlot {
 }
 
 export const PIECE_COLORS: Record<PieceId, number> = {
-  L3: 0xf29a45,
-  I2: 0x5ec783,
-  I4: 0xa179e8,
+  P1: 0xf29a45, P2: 0x5ec783, P3: 0xa179e8,
+  P4: 0xf29a45, P5: 0x5ec783, P6: 0xa179e8,
+  P7: 0xf29a45, P8: 0x5ec783, P9: 0xa179e8,
 };
 
 export class PieceTrayView {
   readonly container = new Container();
   private readonly graphics = new Graphics();
-  private readonly labels = new Map<PieceId, Text>();
   private layout: ResponsiveLayout | null = null;
-  private available = new Set<PieceId>(PIECE_IDS);
+  private available = new Set<PieceId>(PIECE_IDS.slice(0, 3));
   private hidden = new Set<PieceId>();
   private slots = new Map<PieceId, PieceSlot>();
 
   constructor() {
     this.container.addChild(this.graphics);
-    for (const pieceId of PIECE_IDS) {
-      const label = new Text({
-        text: pieceId,
-        style: { fontFamily: "Arial, sans-serif", fontSize: 13, fontWeight: "700", fill: 0xe8efff },
-      });
-      label.anchor.set(0.5, 0.5);
-      this.labels.set(pieceId, label);
-      this.container.addChild(label);
-    }
   }
 
   render(layout: ResponsiveLayout, remainingPieces: readonly PieceId[]): void {
@@ -52,7 +42,7 @@ export class PieceTrayView {
     const slotWidth = layout.trayMode === "row" ? (tray.width - gap * 2) / 3 : tray.width;
     const slotHeight = layout.trayMode === "row" ? tray.height : (tray.height - gap * 2) / 3;
 
-    PIECE_IDS.forEach((pieceId, index) => {
+    remainingPieces.forEach((pieceId, index) => {
       const slot: Rect = layout.trayMode === "row"
         ? { x: tray.x + index * (slotWidth + gap), y: tray.y, width: slotWidth, height: slotHeight }
         : { x: tray.x, y: tray.y + index * (slotHeight + gap), width: slotWidth, height: slotHeight };
@@ -66,14 +56,9 @@ export class PieceTrayView {
       );
       const pieceOrigin = {
         x: slot.x + (slot.width - columns * cellSize) / 2,
-        y: slot.y + (slot.height - 22 - rows * cellSize) / 2,
+        y: slot.y + (slot.height - rows * cellSize) / 2,
       };
       this.slots.set(pieceId, { id: pieceId, hitArea: slot, pieceOrigin, cellSize });
-
-      const label = this.labels.get(pieceId)!;
-      label.position.set(slot.x + slot.width / 2, slot.y + slot.height - 12);
-      label.visible = this.available.has(pieceId) && !this.hidden.has(pieceId);
-      label.alpha = this.hidden.has(pieceId) ? 0 : 1;
 
       const isVisible = this.available.has(pieceId) && !this.hidden.has(pieceId);
       if (!isVisible) {

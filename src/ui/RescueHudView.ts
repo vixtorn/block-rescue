@@ -6,25 +6,23 @@ export class RescueHudView {
   readonly container = new Container();
   private readonly graphics = new Graphics();
   private readonly title = makeText("SAVE THE CAT!", 24, 0xf4f7ff, "left", "900");
-  private readonly progress = makeText("0 / 3 LOCKS", 11, 0xffd66e, "left", "800");
-  private readonly objective = makeText("Clear 3 lines to rescue the cat", 13, 0xd1dbef, "center", "600");
+  private readonly progress = makeText("0%", 11, 0xffd66e, "left", "800");
+  private readonly objective = makeText("Fill the board to save the cat!", 13, 0xd1dbef, "center", "600");
   private readonly instruction = makeText("Drag blocks onto the board", 12, 0xaebbd1, "center", "600");
-  private readonly restartLabel = makeText("RESTART", 12, 0xeaf1ff, "center", "800");
   private readonly muteLabel = makeText("SOUND OFF", 10, 0xeaf1ff, "center", "800");
-  private restartRect: Rect | null = null;
   private muteRect: Rect | null = null;
 
   constructor() {
-    this.container.addChild(this.graphics, this.title, this.progress, this.objective, this.instruction, this.restartLabel, this.muteLabel);
+    this.container.addChild(this.graphics, this.title, this.progress, this.objective, this.instruction, this.muteLabel);
   }
 
-  render(layout: ResponsiveLayout, locksOpened: number, status: GameStatus, muted: boolean, time = 0): void {
+  render(layout: ResponsiveLayout, progress: number, status: GameStatus, soundState: "muted" | "ready" | "unavailable" | "waiting", time = 0, rescueProgress = 1): void {
     const { orientation } = layout;
     this.graphics.clear();
     this.title.style.fontSize = orientation === "portrait" ? (layout.width < 350 ? 21 : 23) : 20;
     this.title.position.set(layout.title.x, layout.title.y);
-    this.progress.text = `${Math.min(3, locksOpened)} / 3 LOCKS`;
-    this.progress.position.set(layout.locks.x + 62, layout.locks.y + 3);
+    this.progress.text = `${Math.round(progress * 100)}%`;
+    this.progress.position.set(layout.locks.x + 96, layout.locks.y + 6);
     this.objective.style.fontSize = orientation === "portrait" ? 13 : 12;
     this.objective.position.set(layout.objective.x + layout.objective.width / 2, layout.objective.y + layout.objective.height / 2);
     this.instruction.style.fontSize = orientation === "portrait" ? 12 : 11;
@@ -33,56 +31,23 @@ export class RescueHudView {
       layout.instruction.y + layout.instruction.height / 2,
     );
 
-    this.restartRect = layout.restartButton;
-    this.graphics
-      .roundRect(layout.restartButton.x, layout.restartButton.y, layout.restartButton.width, layout.restartButton.height, 12)
-      .fill({ color: 0x263d60, alpha: 0.96 })
-      .stroke({ color: 0x58749c, width: 1.5 });
-    this.restartLabel.position.set(
-      layout.restartButton.x + layout.restartButton.width / 2,
-      layout.restartButton.y + layout.restartButton.height / 2,
-    );
-    this.restartLabel.style.fontSize = orientation === "portrait" ? 11 : 10;
+    this.graphics.roundRect(layout.locks.x, layout.locks.y, 88, 14, 5).fill(0x40516d);
+    if (progress > 0) this.graphics.roundRect(layout.locks.x, layout.locks.y, 88 * progress, 14, 5).fill(0x73d6a3);
 
     const mute = layout.trayMode === "row"
       ? { x: layout.tray.x + layout.tray.width - 76, y: Math.min(layout.height - 32, layout.instruction.y + 22), width: 76, height: 28 }
       : { x: layout.restartButton.x, y: layout.restartButton.y - 36, width: layout.restartButton.width, height: 28 };
     this.muteRect = mute;
     this.graphics.roundRect(mute.x, mute.y, mute.width, mute.height, 6).fill(0x263d60);
-    this.muteLabel.text = muted ? "SOUND OFF" : "SOUND ON";
+    this.muteLabel.text = soundState === "ready" ? "SOUND ON" : soundState === "muted" ? "SOUND OFF" : "SOUND WAIT";
     this.muteLabel.position.set(mute.x + mute.width / 2, mute.y + mute.height / 2);
 
-    this.drawLocks(layout.locks, locksOpened);
-    this.drawCat(layout.cat, status === "won", locksOpened, time);
+    this.drawCat(layout.cat, status === "won", Math.floor(progress * 3), time, rescueProgress);
   }
 
-  hitRestart(point: Point): boolean {
-    return this.restartRect ? contains(this.restartRect, point) : false;
-  }
   hitMute(point: Point): boolean { return this.muteRect ? contains(this.muteRect, point) : false; }
 
-  private drawLocks(origin: Point, locksOpened: number): void {
-    for (let index = 0; index < 3; index += 1) {
-      const x = origin.x + index * 18;
-      const y = origin.y;
-      const open = index < locksOpened;
-      const color = open ? 0xffd66e : 0x8292ac;
-      if (open) {
-        this.graphics
-          .moveTo(x + 5, y + 9)
-          .lineTo(x + 5, y + 5)
-          .quadraticCurveTo(x + 5, y, x + 10, y)
-          .quadraticCurveTo(x + 15, y, x + 15, y + 5)
-          .stroke({ color, width: 2.5 });
-      } else {
-        this.graphics.roundRect(x + 4, y, 11, 11, 5).stroke({ color, width: 2.5 });
-      }
-      this.graphics.roundRect(x + 2, y + 8, 15, 12, 3).fill({ color, alpha: 0.96 });
-      this.graphics.circle(x + 9.5, y + 13, 1.4).fill(0x172b49);
-    }
-  }
-
-  private drawCat(rect: Rect, rescued: boolean, locksOpened: number, time: number): void {
+  private drawCat(rect: Rect, rescued: boolean, locksOpened: number, time: number, rescueProgress: number): void {
     const x = rect.x;
     const y = rect.y;
     const width = rect.width;
@@ -90,7 +55,7 @@ export class RescueHudView {
     const centerX = x + width / 2;
     const headY = y + height * 0.47 + Math.sin(time * (rescued ? 5 : 2)) * (rescued ? 2.5 : 0.7);
     const radius = Math.min(width, height) * 0.32;
-    const catX = rescued ? x + width * 0.62 : centerX;
+    const catX = rescued ? centerX + width * 0.3 * rescueProgress : centerX;
 
     // Cage bars stay visible until the real session reaches its win state.
     if (!rescued) {

@@ -13,10 +13,10 @@ export class TutorialView {
   constructor() { this.container.addChild(this.graphics); }
 
   interact(): void { this.idle = 0; this.active = false; this.interrupted = true; this.graphics.clear(); }
-  reset(): void { this.idle = 0; this.elapsed = 0; this.interrupted = false; this.active = false; this.graphics.clear(); }
+  reset(): void { this.interact(); }
 
   update(delta: number, layout: ResponsiveLayout, slot: PieceSlot | null, playing: boolean, dragging: boolean): void {
-    if (!playing || dragging || !slot) { this.active = false; this.graphics.clear(); return; }
+    if (!playing || dragging || !slot || this.interrupted) { this.active = false; this.graphics.clear(); return; }
     this.idle += delta;
     if (this.idle < (this.interrupted ? 7 : 1.5)) return;
     this.active = true;
@@ -26,12 +26,12 @@ export class TutorialView {
     const size = layout.board.width / 8;
     const startX = slot.pieceOrigin.x + slot.cellSize / 2;
     const startY = slot.pieceOrigin.y + slot.cellSize / 2;
-    const endX = layout.board.x + size * 2.5;
-    const endY = layout.board.y + size * 3.5;
+    const endX = layout.board.x + size * 1.5;
+    const endY = layout.board.y + size * 2.5;
     const x = startX + (endX - startX) * ease;
     const y = startY + (endY - startY) * ease;
     this.graphics.clear();
-    for (const [row, col] of [[3,2],[4,2],[4,3]]) {
+    for (const [row, col] of [[2,1],[3,1],[3,2]]) {
       this.graphics.roundRect(layout.board.x + col! * size + 3, layout.board.y + row! * size + 3, size - 6, size - 6, 4)
         .stroke({ color: 0xffe39d, width: 3, alpha: 0.8 });
     }

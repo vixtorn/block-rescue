@@ -4,98 +4,47 @@ import { getPiece, PIECE_IDS } from "./pieces";
 import type { BoardState, GameStatus, PieceId, Position } from "./types";
 
 export type MoveResult =
-  | {
-      readonly accepted: false;
-      readonly reason: "game_over" | "piece_unavailable" | "invalid_placement";
-    }
-  | {
-      readonly accepted: true;
-      readonly pieceId: PieceId;
-      readonly clearedRows: readonly number[];
-      readonly clearedColumns: readonly number[];
-      readonly locksOpened: number;
-      readonly status: GameStatus;
-    };
+  | { readonly accepted: false; readonly reason: "game_over" | "piece_unavailable" | "invalid_placement" }
+  | { readonly accepted: true; readonly pieceId: PieceId; readonly completedRows: readonly number[];
+      readonly occupiedCells: number; readonly progress: number; readonly status: GameStatus };
 
 export class GameSession {
   private readonly grid: GridEngine;
-  private usedPieces = new Set<PieceId>();
-  private lineClearCount = 0;
+  private readonly initialCount: number;
+  private available: PieceId[] = PIECE_IDS.slice(0, 3);
+  private nextIndex = 3;
   private currentStatus: GameStatus = "playing";
 
   constructor(initialBoard: BoardState = createLevel01Board()) {
     this.grid = new GridEngine(initialBoard);
+    this.initialCount = this.countOccupied();
   }
-
-  get status(): GameStatus {
-    return this.currentStatus;
-  }
-
-  get locksOpened(): number {
-    return Math.min(3, this.lineClearCount);
-  }
-
-  get totalLinesCleared(): number {
-    return this.lineClearCount;
-  }
-
-  get remainingPieceIds(): PieceId[] {
-    return PIECE_IDS.filter((pieceId) => !this.usedPieces.has(pieceId));
-  }
-
-  getBoard(): boolean[][] {
-    return this.grid.getBoard();
-  }
-
+  get status(): GameStatus { return this.currentStatus; }
+  get initialOccupiedCells(): number { return this.initialCount; }
+  get occupiedCells(): number { return this.countOccupied(); }
+  get progress(): number { return (this.occupiedCells - this.initialCount) / (64 - this.initialCount); }
+  get remainingPieceIds(): PieceId[] { return [...this.available]; }
+  get queuedPieceIds(): PieceId[] { return PIECE_IDS.slice(this.nextIndex); }
+  getBoard(): boolean[][] { return this.grid.getBoard(); }
   reset(): void {
-    this.grid.reset();
-    this.usedPieces.clear();
-    this.lineClearCount = 0;
-    this.currentStatus = "playing";
+    this.grid.reset(); this.available = PIECE_IDS.slice(0, 3); this.nextIndex = 3; this.currentStatus = "playing";
   }
-
-  placePiece(pieceId: PieceId, anchor: Position): MoveResult {
-    if (this.currentStatus !== "playing") {
-      return { accepted: false, reason: "game_over" };
-    }
-    if (this.usedPieces.has(pieceId)) {
-      return { accepted: false, reason: "piece_unavailable" };
-    }
-
-    const placement = this.grid.placeAndClear(getPiece(pieceId), anchor);
-    if (!placement.valid) {
-      return { accepted: false, reason: "invalid_placement" };
-    }
-
-    this.usedPieces.add(pieceId);
-    this.lineClearCount += placement.clearedRows.length + placement.clearedColumns.length;
-    if (this.locksOpened === 3) {
-      this.currentStatus = "won";
-    } else if (!this.hasLegalRemainingPlacement()) {
-      this.currentStatus = "lost";
-    }
-
-    return {
-      accepted: true,
-      pieceId,
-      clearedRows: placement.clearedRows,
-      clearedColumns: placement.clearedColumns,
-      locksOpened: this.locksOpened,
-      status: this.currentStatus,
-    };
+  canPlacePiece(id: PieceId, anchor: Position): boolean {
+    return this.status === "playing" && this.available.includes(id) && this.grid.canPlace(getPiece(id).cells, anchor);
   }
-
-  canPlacePiece(pieceId: PieceId, anchor: Position): boolean {
-    return (
-      this.currentStatus === "playing" &&
-      !this.usedPieces.has(pieceId) &&
-      this.grid.canPlace(getPiece(pieceId).cells, anchor)
-    );
+  placePiece(id: PieceId, anchor: Position): MoveResult {
+    if (this.status !== "playing") return { accepted: false, reason: "game_over" };
+    const index = this.available.indexOf(id);
+    if (index < 0) return { accepted: false, reason: "piece_unavailable" };
+    const before = this.getBoard();
+    if (!this.grid.place(getPiece(id), anchor)) return { accepted: false, reason: "invalid_placement" };
+    const next = PIECE_IDS[this.nextIndex];
+    if (next) { this.available[index] = next; this.nextIndex++; } else this.available.splice(index, 1);
+    const after = this.getBoard();
+    const completedRows = after.flatMap((row, i) => row.every(Boolean) && !before[i]!.every(Boolean) ? [i] : []);
+    if (this.occupiedCells === 64) this.currentStatus = "won";
+    else if (!this.available.some(piece => this.grid.hasAnyPlacement(getPiece(piece).cells))) this.currentStatus = "lost";
+    return { accepted: true, pieceId: id, completedRows, occupiedCells: this.occupiedCells, progress: this.progress, status: this.status };
   }
-
-  private hasLegalRemainingPlacement(): boolean {
-    return this.remainingPieceIds.some((remainingPieceId) =>
-      this.grid.hasAnyPlacement(getPiece(remainingPieceId).cells),
-    );
-  }
+  private countOccupied(): number { return this.grid.getBoard().reduce((n, row) => n + row.filter(Boolean).length, 0); }
 }

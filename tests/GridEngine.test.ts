@@ -11,16 +11,16 @@ describe("GridEngine", () => {
   it("rejects placements outside every board edge", () => {
     const grid = new GridEngine(emptyBoard());
 
-    expect(grid.canPlace(getPiece("I4").cells, { row: 0, col: -1 })).toBe(false);
-    expect(grid.canPlace(getPiece("L3").cells, { row: 7, col: 7 })).toBe(false);
-    expect(grid.canPlace(getPiece("I2").cells, { row: 8, col: 0 })).toBe(false);
-    expect(grid.canPlace(getPiece("I4").cells, { row: 0, col: 6 })).toBe(false);
+    expect(grid.canPlace(getPiece("P2").cells, { row: 0, col: -1 })).toBe(false);
+    expect(grid.canPlace(getPiece("P1").cells, { row: 7, col: 7 })).toBe(false);
+    expect(grid.canPlace(getPiece("P4").cells, { row: 8, col: 0 })).toBe(false);
+    expect(grid.canPlace(getPiece("P2").cells, { row: 0, col: 6 })).toBe(false);
   });
 
   it("rejects occupied-cell collisions without mutating the board", () => {
     const grid = new GridEngine();
     const before = grid.getBoard();
-    const result = grid.placeAndClear(getPiece("I2"), { row: 1, col: 1 });
+    const result = grid.placeAndClear(getPiece("P4"), { row: 1, col: 1 });
 
     expect(result).toEqual({ valid: false });
     expect(grid.getBoard()).toEqual(before);
@@ -28,7 +28,7 @@ describe("GridEngine", () => {
 
   it("places a valid piece into its target cells", () => {
     const grid = new GridEngine(emptyBoard());
-    const result = grid.placeAndClear(getPiece("L3"), { row: 2, col: 3 });
+    const result = grid.placeAndClear(getPiece("P1"), { row: 2, col: 3 });
 
     expect(result).toMatchObject({ valid: true, clearedRows: [], clearedColumns: [] });
     expect(grid.getBoard()[2]?.[3]).toBe(true);
@@ -40,7 +40,7 @@ describe("GridEngine", () => {
     const board = emptyBoard();
     board[0] = [false, false, true, true, true, true, true, true];
     const grid = new GridEngine(board);
-    const result = grid.placeAndClear(getPiece("I2"), { row: 0, col: 0 });
+    const result = grid.placeAndClear(getPiece("P4"), { row: 0, col: 0 });
 
     expect(result).toMatchObject({ valid: true, clearedRows: [0], clearedColumns: [] });
     expect(grid.getBoard()[0]).toEqual(Array<boolean>(8).fill(false));
@@ -55,7 +55,7 @@ describe("GridEngine", () => {
     }
     const initialBoard: BoardState = board;
     const grid = new GridEngine(initialBoard);
-    const result = grid.placeAndClear(getPiece("I2"), { row: 0, col: 0 });
+    const result = grid.placeAndClear(getPiece("P4"), { row: 0, col: 0 });
 
     expect(result).toMatchObject({
       valid: true,

@@ -59,6 +59,12 @@ export class GridEngine {
     return false;
   }
 
+  place(piece: PieceDefinition, anchor: Position): boolean {
+    if (!this.canPlace(piece.cells, anchor)) return false;
+    for (const cell of piece.cells) this.cells[anchor.row + cell.row]![anchor.col + cell.col] = true;
+    return true;
+  }
+
   placeAndClear(piece: PieceDefinition, anchor: Position): PlacementResult {
     if (!this.canPlace(piece.cells, anchor)) {
       return { valid: false };

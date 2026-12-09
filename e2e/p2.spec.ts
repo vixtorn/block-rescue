@@ -1,307 +1,219 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, copyFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const EXPECTED_BOARD = [
-  "........",
-  ".##...#.",
-  "#..##..#",
-  "...#..#.",
-  "##..####",
-  "#####..#",
-  "....####",
-  ".#...#..",
+export type Id = "P1" | "P2" | "P3" | "P4" | "P5" | "P6" | "P7" | "P8" | "P9";
+export const win: readonly (readonly [Id, number, number])[] = [
+  ["P1",2,1],["P2",2,2],["P3",2,5],["P4",3,3],["P5",3,6],
+  ["P6",4,3],["P7",5,5],["P8",4,4],["P9",4,1],
 ];
-
-const SCREENSHOT_DIR = resolve(process.cwd(), "artifacts/p2");
-mkdirSync(SCREENSHOT_DIR, { recursive: true });
-
-async function openGame(page: Page): Promise<void> {
-  await page.goto("/");
-  await expect.poll(async () => page.evaluate(() => Boolean(window.__blockRescueDebug?.getSnapshot()))).toBe(true);
-}
-
-async function snapshot(page: Page) {
-  return page.evaluate(() => window.__blockRescueDebug!.getSnapshot()!);
-}
-
-async function dragMouse(page: Page, pieceId: "L3" | "I2" | "I4", row: number, col: number): Promise<void> {
-  const state = await snapshot(page);
-  const slot = state.traySlots.find((candidate) => candidate.id === pieceId);
-  if (!slot) {
-    throw new Error(`${pieceId} is not available in the tray`);
-  }
-  const from = { x: slot.pieceOrigin.x + slot.cellSize / 2, y: slot.pieceOrigin.y + slot.cellSize / 2 };
-  const cellSize = state.layout.board.width / 8;
-  const to = {
-    x: state.layout.board.x + (col + 0.5) * cellSize,
-    y: state.layout.board.y + (row + 0.5) * cellSize,
-  };
-  await page.mouse.move(from.x, from.y);
+export const loss: readonly (readonly [Id, number, number])[] = [
+  ["P1",2,1],["P4",2,2],["P5",2,4],["P6",2,6],
+  ["P7",4,1],["P8",4,4],["P9",4,6],["P2",5,1],
+];
+export async function state(page: Page) { return page.evaluate(() => window.__blockRescueDebug!.getSnapshot()!); }
+export async function open(page: Page) { await page.goto("/"); await expect.poll(async () => page.evaluate(() => !!window.__blockRescueDebug?.getSnapshot())).toBe(true); }
+export async function drag(page: Page, id: Id, row: number, col: number) {
+  const s = await state(page); const slot = s.traySlots.find(item => item.id === id)!;
+  const size = s.layout.board.width / 8;
+  await page.mouse.move(slot.pieceOrigin.x + slot.cellSize / 2, slot.pieceOrigin.y + slot.cellSize / 2);
   await page.mouse.down();
-  await page.mouse.move(to.x, to.y, { steps: 6 });
-  await expect.poll(async () => (await snapshot(page)).preview?.valid).toBe(true);
+  await page.mouse.move(s.layout.board.x + (col + 0.5) * size, s.layout.board.y + (row + 0.5) * size, { steps: 4 });
+  await expect.poll(async () => (await state(page)).preview?.valid).toBe(true);
   await page.mouse.up();
 }
 
-async function dragTouch(page: Page, pieceId: "L3" | "I2" | "I4", row: number, col: number): Promise<void> {
-  const state = await snapshot(page);
-  const slot = state.traySlots.find((candidate) => candidate.id === pieceId);
-  if (!slot) {
-    throw new Error(`${pieceId} is not available in the tray`);
+test("initial board, invalid drop, preview, pointer cancellation, and resizing", async ({ page }) => {
+  const errors: string[] = []; page.on("pageerror", error => errors.push(error.message));
+  page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+  await open(page); const initial = await state(page);
+  expect(initial.occupiedCells).toBe(37); expect(initial.progress).toBe(0);
+  expect(initial.remainingPieces).toEqual(["P1","P2","P3"]);
+  const slot = initial.traySlots[0]!;
+  await page.mouse.move(slot.pieceOrigin.x + 5, slot.pieceOrigin.y + 5); await page.mouse.down();
+  await page.mouse.move(initial.layout.board.x + 4, initial.layout.board.y + 4);
+  await expect.poll(async () => (await state(page)).preview?.valid).toBe(false);
+  await page.mouse.up(); expect((await state(page)).boardRows).toEqual(initial.boardRows);
+  await page.waitForTimeout(300);
+  await page.mouse.move(slot.pieceOrigin.x + 5, slot.pieceOrigin.y + 5); await page.mouse.down();
+  await page.locator("canvas").dispatchEvent("pointercancel", { pointerId: 1, pointerType: "mouse", bubbles: true });
+  await page.mouse.up(); expect((await state(page)).preview).toBeNull();
+  for (const [width,height] of [[320,568],[320,844],[360,640],[390,844],[412,915],[768,1024],[844,390],[1440,900]] as const) {
+    await page.setViewportSize({ width, height }); await expect.poll(async () => (await state(page)).layout.width).toBe(width);
+    const s = await state(page); expect(s.layout.board.width).toBe(s.layout.board.height);
+    expect(s.layout.board.x + s.layout.board.width).toBeLessThanOrEqual(width);
+    expect(s.layout.tray.x + s.layout.tray.width).toBeLessThanOrEqual(width);
+    expect(s.traySlots).toHaveLength(3);
   }
-  const from = { x: slot.pieceOrigin.x + slot.cellSize / 2, y: slot.pieceOrigin.y + slot.cellSize / 2 };
-  const cellSize = state.layout.board.width / 8;
-  const touchOffset = Math.min(58, state.layout.height * 0.09);
-  const to = {
-    x: state.layout.board.x + (col + 0.5) * cellSize,
-    y: state.layout.board.y + (row + 0.5) * cellSize + touchOffset,
-  };
-  await page.evaluate(({ start, end }) => {
-    const canvas = document.querySelector("canvas")!;
-    const dispatch = (type: string, point: { x: number; y: number }) => {
-      canvas.dispatchEvent(new PointerEvent(type, {
-        pointerId: 9,
-        pointerType: "touch",
-        isPrimary: true,
-        clientX: point.x,
-        clientY: point.y,
-        button: 0,
-        buttons: type === "pointerup" ? 0 : 1,
-        bubbles: true,
-        cancelable: true,
-      }));
-    };
-    dispatch("pointerdown", start);
-    dispatch("pointermove", end);
-    dispatch("pointerup", end);
-  }, { start: from, end: to });
-}
-
-async function playSolution(page: Page): Promise<void> {
-  await dragMouse(page, "L3", 3, 2);
-  await dragMouse(page, "I2", 5, 5);
-  await dragMouse(page, "I4", 6, 0);
-}
-
-async function restart(page: Page): Promise<void> {
-  const state = await snapshot(page);
-  const button = state.status === "playing" ? state.layout.restartButton : state.layout.resultButton;
-  await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
-}
-
-test("starts with the deterministic board and all three pieces, with no browser errors", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openGame(page);
-
-  const state = await snapshot(page);
-  expect(state.boardRows).toEqual(EXPECTED_BOARD);
-  expect(state.traySlots.map((slot) => slot.id)).toEqual(["L3", "I2", "I4"]);
-  expect(await page.locator("canvas").getAttribute("aria-label")).toContain("Block Rescue");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await page.screenshot({ path: resolve(SCREENSHOT_DIR, "initial-portrait.png") });
   expect(errors).toEqual([]);
 });
 
-test("shows a readable startup fallback when WebGL initialization fails", async ({ page }) => {
+test("first-move tutorial stops on interaction", async ({ page }) => {
+  await open(page);
+  await expect.poll(async () => (await state(page)).tutorialActive, { timeout:6000 }).toBe(true);
+  const before = await state(page);
+  await page.mouse.click(8,8);
+  expect((await state(page)).tutorialActive).toBe(false);
+  expect((await state(page)).boardRows).toEqual(before.boardRows);
+});
+
+test("resize cancels dragging and placement coordinates remain valid", async ({ page }) => {
+  await open(page); const s = await state(page); const slot = s.traySlots[0]!;
+  await page.mouse.move(slot.pieceOrigin.x + 5, slot.pieceOrigin.y + 5); await page.mouse.down();
+  await page.setViewportSize({ width: 844, height: 390 }); await expect.poll(async () => (await state(page)).preview).toBeNull();
+  await page.mouse.up(); await drag(page, "P1", 2, 1); expect((await state(page)).occupiedCells).toBe(40);
+});
+
+test("WebGL failure gives a readable fallback", async ({ page }) => {
+  await page.addInitScript(() => { const original = HTMLCanvasElement.prototype.getContext; Object.defineProperty(HTMLCanvasElement.prototype, "getContext", { value: function(id: string, ...args: unknown[]) { return id.startsWith("webgl") || id === "2d" ? null : Reflect.apply(original, this, [id, ...args]); } }); });
+  await page.goto("/"); await expect(page.locator(".startup-error p")).toContainText("could not start");
+});
+
+test("audio resumes after a gesture and produces a non-silent signal", async ({ page }) => {
   await page.addInitScript(() => {
-    const originalGetContext = HTMLCanvasElement.prototype.getContext;
-    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
-      configurable: true,
-      value: function (contextId: string, ...args: unknown[]) {
-        if (contextId.startsWith("webgl") || contextId === "2d") {
-          return null;
-        }
-        return Reflect.apply(originalGetContext, this, [contextId, ...args]);
-      },
-    });
+    const original = AudioNode.prototype.connect;
+    Object.defineProperty(AudioNode.prototype, "connect", { value: function(destination: AudioNode, ...args: unknown[]) {
+      if (destination instanceof AudioDestinationNode) {
+        const analyser = this.context.createAnalyser(); analyser.fftSize = 2048;
+        Reflect.apply(original, this, [analyser]); Reflect.apply(original, analyser, [destination]);
+        (window as unknown as { audioAnalyser: AnalyserNode }).audioAnalyser = analyser;
+        return destination;
+      }
+      return Reflect.apply(original, this, [destination, ...args]);
+    } });
   });
-  await page.goto("/");
-
-  await expect(page.locator(".startup-error p")).toContainText("could not start the WebGL game");
-  await expect(page.locator("canvas")).toHaveCount(0);
+  await open(page); await page.mouse.click(8,8);
+  await expect.poll(async () => (await state(page)).audioState).toBe("ready");
+  await drag(page,"P1",2,1);
+  const amplitude = await page.evaluate(async () => {
+    const analyser = (window as unknown as { audioAnalyser: AnalyserNode }).audioAnalyser;
+    const data = new Float32Array(analyser.fftSize); let peak = 0;
+    for (let i=0; i<10; i++) { analyser.getFloatTimeDomainData(data); peak = Math.max(peak,...data.map(Math.abs)); await new Promise(resolve => setTimeout(resolve,10)); }
+    return peak;
+  });
+  expect(amplitude).toBeGreaterThan(0.0001);
 });
 
-test("shows a valid placement preview and commits only on release", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openGame(page);
-  const state = await snapshot(page);
-  const slot = state.traySlots.find((candidate) => candidate.id === "L3")!;
-  const from = { x: slot.pieceOrigin.x + slot.cellSize / 2, y: slot.pieceOrigin.y + slot.cellSize / 2 };
-  const board = state.layout.board;
-  const cell = board.width / 8;
-  const target = { x: board.x + 2.5 * cell, y: board.y + 3.5 * cell };
-
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(target.x, target.y, { steps: 5 });
-  await expect.poll(async () => (await snapshot(page)).preview?.valid).toBe(true);
-  expect((await snapshot(page)).boardRows).toEqual(EXPECTED_BOARD);
-  await page.screenshot({ path: resolve(SCREENSHOT_DIR, "active-valid-preview.png") });
-  await page.mouse.up();
-  await expect.poll(async () => (await snapshot(page)).locksOpened).toBe(1);
-  expect((await snapshot(page)).boardRows[4]).toBe("........");
+test("audio initialization failure leaves gameplay available and reports unavailable", async ({ page }) => {
+  await page.addInitScript(() => {
+    AudioContext.prototype.resume = () => Promise.reject(new Error("blocked"));
+    Object.defineProperty(AudioContext.prototype, "state", { configurable: true, get: () => "suspended" });
+  });
+  await open(page); await page.mouse.click(8,8);
+  await expect.poll(async () => (await state(page)).audioState).toBe("unavailable");
+  await drag(page,"P1",2,1); expect((await state(page)).occupiedCells).toBe(40);
 });
 
-test("occupied-cell candidate shows invalid preview and never mutates the board", async ({ page }) => {
-  await openGame(page);
-  const initial = await snapshot(page);
-  const slot = initial.traySlots.find((candidate) => candidate.id === "L3")!;
-  const from = { x: slot.pieceOrigin.x + slot.cellSize / 2, y: slot.pieceOrigin.y + slot.cellSize / 2 };
-  const cell = initial.layout.board.width / 8;
-  const target = {
-    x: initial.layout.board.x + 0.5 * cell,
-    y: initial.layout.board.y + 1.5 * cell,
-  };
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(target.x, target.y, { steps: 5 });
-  await expect.poll(async () => (await snapshot(page)).preview?.valid).toBe(false);
-  await page.screenshot({ path: resolve(SCREENSHOT_DIR, "active-invalid-preview.png") });
-  await page.mouse.up();
-  expect((await snapshot(page)).boardRows).toEqual(EXPECTED_BOARD);
-  expect((await snapshot(page)).remainingPieces).toContain("L3");
+test("mute suppresses new sources and survives failure and retry", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function() {
+      const w = window as unknown as { oscillatorCount: number };
+      w.oscillatorCount = (w.oscillatorCount || 0) + 1;
+      return original.call(this);
+    };
+  });
+  await open(page); await page.mouse.click(8,8);
+  await expect.poll(async () => (await state(page)).audioState).toBe("ready");
+  const s = await state(page);
+  await page.mouse.click(s.layout.tray.x + s.layout.tray.width - 38, Math.min(s.layout.height - 32, s.layout.instruction.y + 22) + 14);
+  expect((await state(page)).muted).toBe(true);
+  const count = await page.evaluate(() => (window as unknown as { oscillatorCount?: number }).oscillatorCount || 0);
+  for (const [id,row,col] of loss) await drag(page,id,row,col);
+  const after = await state(page); expect(after.status).toBe("lost");
+  expect(await page.evaluate(() => (window as unknown as { oscillatorCount?: number }).oscillatorCount || 0)).toBe(count);
+  await page.mouse.click(after.layout.resultCard.x + after.layout.resultCard.width - 50, after.layout.resultCard.y + 70);
+  expect((await state(page)).muted).toBe(true);
+  await page.waitForTimeout(1800); expect((await state(page)).tutorialActive).toBe(false);
 });
 
-test("the three-move drag solution wins and restart restores the start state", async ({ page }) => {
-  await openGame(page);
-  await playSolution(page);
-  await expect.poll(async () => (await snapshot(page)).status).toBe("won");
-  await page.screenshot({ path: resolve(SCREENSHOT_DIR, "win-state.png") });
-  await restart(page);
-
-  const state = await snapshot(page);
-  expect(state.status).toBe("playing");
-  expect(state.boardRows).toEqual(EXPECTED_BOARD);
-  expect(state.remainingPieces).toEqual(["L3", "I2", "I4"]);
-  expect(state.locksOpened).toBe(0);
-  expect(state.preview).toBeNull();
-});
-
-test("a valid but incorrect sequence loses and retry works", async ({ page }) => {
-  await openGame(page);
-  await dragMouse(page, "I4", 0, 0);
-  await dragMouse(page, "I2", 0, 4);
-  await dragMouse(page, "L3", 1, 5);
-  await expect.poll(async () => (await snapshot(page)).status).toBe("lost");
-  await page.screenshot({ path: resolve(SCREENSHOT_DIR, "loss-state.png") });
-  await restart(page);
-  expect((await snapshot(page)).status).toBe("playing");
-  expect((await snapshot(page)).boardRows).toEqual(EXPECTED_BOARD);
-});
-
-test("invalid release preserves the board and piece, and resize keeps all controls in bounds", async ({ page }) => {
-  await openGame(page);
-  const initial = await snapshot(page);
-  const slot = initial.traySlots.find((candidate) => candidate.id === "I4")!;
-  await page.mouse.move(slot.pieceOrigin.x + slot.cellSize / 2, slot.pieceOrigin.y + slot.cellSize / 2);
-  await page.mouse.down();
-  await page.mouse.move(-12, initial.layout.height / 2, { steps: 5 });
-  await expect.poll(async () => (await snapshot(page)).preview?.valid).toBe(false);
-  await page.mouse.up();
-  expect((await snapshot(page)).boardRows).toEqual(EXPECTED_BOARD);
-  expect((await snapshot(page)).remainingPieces).toEqual(["L3", "I2", "I4"]);
-
-  const viewports: readonly (readonly [number, number])[] = [
-    [320, 568], [360, 640], [390, 844], [412, 915], [768, 1024], [844, 390], [1440, 900],
-  ];
-  for (const [width, height] of viewports) {
-    await page.setViewportSize({ width, height });
-    await expect.poll(async () => (await snapshot(page)).layout.width).toBe(width);
-    const state = await snapshot(page);
-    expect(state.traySlots).toHaveLength(3);
-    expect(state.traySlots.every((traySlot) =>
-      traySlot.hitArea.x >= 0 &&
-      traySlot.hitArea.y >= 0 &&
-      traySlot.hitArea.x + traySlot.hitArea.width <= width &&
-      traySlot.hitArea.y + traySlot.hitArea.height <= height,
-    )).toBe(true);
-    expect(state.layout.board.x + state.layout.board.width).toBeLessThanOrEqual(width);
-    expect(state.layout.board.y + state.layout.board.height).toBeLessThanOrEqual(height);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    if (width === 320) {
-      await page.screenshot({ path: resolve(SCREENSHOT_DIR, "small-mobile.png") });
+test("repeated retries reuse one audio context", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.addInitScript(() => {
+    const Original = window.AudioContext;
+    class CountingAudioContext extends Original {
+      constructor() { super(); const w = window as unknown as { contextCount: number }; w.contextCount = (w.contextCount || 0) + 1; }
     }
-    if (width === 844) {
-      await page.screenshot({ path: resolve(SCREENSHOT_DIR, "landscape.png") });
-    }
+    window.AudioContext = CountingAudioContext;
+  });
+  await open(page);
+  for (let cycle=0; cycle<2; cycle++) {
+    for (const [id,row,col] of loss) await drag(page,id,row,col);
+    const s = await state(page); expect(s.status).toBe("lost");
+    await page.mouse.click(s.layout.resultCard.x + s.layout.resultCard.width - 50, s.layout.resultCard.y + 70);
+  }
+  expect(await page.evaluate(() => (window as unknown as { contextCount: number }).contextCount)).toBe(1);
+});
+
+test("touch pointer placement works with finger offset", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const page = await context.newPage(); await open(page); const s = await state(page); const slot = s.traySlots[0]!; const size = s.layout.board.width / 8;
+  await page.evaluate(({x,y,tx,ty}) => { const canvas = document.querySelector("canvas")!; for (const [type,px,py] of [["pointerdown",x,y],["pointermove",tx,ty],["pointerup",tx,ty]] as const) canvas.dispatchEvent(new PointerEvent(type,{pointerId:9,pointerType:"touch",isPrimary:true,clientX:px,clientY:py,button:0,buttons:type === "pointerup" ? 0 : 1,bubbles:true,cancelable:true})); }, { x: slot.pieceOrigin.x + slot.cellSize / 2, y: slot.pieceOrigin.y + slot.cellSize / 2, tx:s.layout.board.x + 1.5 * size, ty:s.layout.board.y + 2.5 * size + Math.min(58,s.layout.height * 0.09) });
+  expect((await state(page)).occupiedCells).toBe(40); await context.close();
+});
+
+test("two win and replay cycles each run one celebration", async ({ page }) => {
+  test.setTimeout(60_000);
+  await open(page);
+  for (let cycle=0; cycle<2; cycle++) {
+    for (const [id,row,col] of win) await drag(page,id,row,col);
+    expect((await state(page)).celebrationCount).toBe(1);
+    await expect.poll(async () => (await state(page)).celebrationAge, { timeout: 6000 }).toBeGreaterThanOrEqual(2.3);
+    const button = (await state(page)).layout.resultButton;
+    await page.mouse.click(button.x + button.width/2, button.y + button.height/2);
+    expect((await state(page)).celebrationCount).toBe(0);
+    expect((await state(page)).progress).toBe(0);
   }
 });
 
-test("viewport changes cancel an active drag and remapping still solves the board", async ({ page }) => {
-  await openGame(page);
-  const state = await snapshot(page);
-  const slot = state.traySlots.find((candidate) => candidate.id === "L3")!;
-  const from = { x: slot.pieceOrigin.x + slot.cellSize / 2, y: slot.pieceOrigin.y + slot.cellSize / 2 };
-  const board = state.layout.board;
-  const cell = board.width / 8;
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(board.x + 2.5 * cell, board.y + 3.5 * cell, { steps: 5 });
-  await expect.poll(async () => (await snapshot(page)).preview?.valid).toBe(true);
-
-  await page.setViewportSize({ width: 844, height: 390 });
-  await expect.poll(async () => (await snapshot(page)).preview).toBeNull();
-  await page.mouse.up();
-  expect((await snapshot(page)).boardRows).toEqual(EXPECTED_BOARD);
-  expect((await snapshot(page)).remainingPieces).toContain("L3");
-
-  await playSolution(page);
-  expect((await snapshot(page)).status).toBe("won");
+test("win, full-board celebration and replay recording", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const dir = resolve("artifacts/p3-full-board"); mkdirSync(dir, { recursive: true });
+  const context = await browser.newContext({ viewport: { width:390,height:844 }, recordVideo:{ dir, size:{width:390,height:844} } });
+  const page = await context.newPage(); await open(page); const started = Date.now();
+  await page.screenshot({ path:resolve(dir,"initial-portrait.png") });
+  await page.waitForTimeout(1600);
+  for (const [index, [id,row,col]] of win.entries()) {
+    await drag(page,id,row,col);
+    if (index === 0) await page.screenshot({ path:resolve(dir,"first-placement.png") });
+    if (index === 4) await page.screenshot({ path:resolve(dir,"mid-game.png") });
+    if (index === 7) await page.screenshot({ path:resolve(dir,"near-completion.png") });
+    if (index < 8) await page.waitForTimeout(1000);
+  }
+  console.log(`Automated winning path ${Date.now() - started} ms`);
+  expect((await state(page)).status).toBe("won");
+  expect((await state(page)).occupiedCells).toBe(64);
+  expect((await state(page)).celebrationCount).toBe(1);
+  await page.screenshot({ path:resolve(dir,"full-board.png") });
+  await page.waitForTimeout(1000); await page.screenshot({ path:resolve(dir,"cascading-clear.png") });
+  expect((await state(page)).boardRows.every(row => row === "########")).toBe(true);
+  await page.mouse.click(40,40);
+  expect((await state(page)).occupiedCells).toBe(64);
+  expect((await state(page)).celebrationCount).toBe(1);
+  await page.waitForTimeout(800); await page.screenshot({ path:resolve(dir,"cat-rescued.png") });
+  await page.waitForTimeout(800); await page.screenshot({ path:resolve(dir,"win-endcard.png") });
+  expect((await state(page)).celebrationAge).toBeGreaterThanOrEqual(2.3);
+  const result = await state(page); const button = result.layout.resultButton;
+  await page.mouse.click(button.x + button.width/2, button.y + button.height/2);
+  expect((await state(page)).progress).toBe(0);
+  const video = page.video(); await context.close(); if (video) copyFileSync(await video.path(),resolve(dir,"win.webm"));
 });
 
-test("repeated restarts do not multiply pointer actions", async ({ page }) => {
-  await openGame(page);
-  await restart(page);
-  await restart(page);
-  await playSolution(page);
-  const state = await snapshot(page);
-  expect(state.status).toBe("won");
-  expect(state.totalLinesCleared).toBe(3);
-});
-
-test.describe("mobile touch emulation", () => {
-  test.use({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-
-  test("emulated touch drag commits using the finger clearance offset", async ({ page }) => {
-    await openGame(page);
-    const canvasPixels = await page.locator("canvas").evaluate((element) => {
-      const canvas = element as HTMLCanvasElement;
-      return { width: canvas.width, height: canvas.height };
-    });
-    expect(canvasPixels).toEqual({ width: 720, height: 1280 });
-    await dragTouch(page, "L3", 3, 2);
-    const state = await snapshot(page);
-    expect(state.locksOpened).toBe(1);
-    expect(state.preview).toBeNull();
-    await page.screenshot({ path: resolve(SCREENSHOT_DIR, "touch-mobile.png") });
-  });
-
-  test("pointer cancellation restores the tray piece and clears preview", async ({ page }) => {
-    await openGame(page);
-    const state = await snapshot(page);
-    const slot = state.traySlots.find((candidate) => candidate.id === "I2")!;
-    const from = { x: slot.pieceOrigin.x + slot.cellSize / 2, y: slot.pieceOrigin.y + slot.cellSize / 2 };
-    const to = { x: state.layout.board.x + 5.5 * (state.layout.board.width / 8), y: state.layout.board.y + 5.5 * (state.layout.board.width / 8) + 50 };
-    await page.evaluate(({ start, end }) => {
-      const canvas = document.querySelector("canvas")!;
-      const send = (type: string, point: { x: number; y: number }) => canvas.dispatchEvent(new PointerEvent(type, {
-        pointerId: 17, pointerType: "touch", isPrimary: true,
-        clientX: point.x, clientY: point.y, button: 0, buttons: 1, bubbles: true, cancelable: true,
-      }));
-      send("pointerdown", start);
-      send("pointermove", end);
-      send("pointercancel", end);
-    }, { start: from, end: to });
-
-    const after = await snapshot(page);
-    expect(after.preview).toBeNull();
-    expect(after.remainingPieces).toContain("I2");
-    expect(after.boardRows).toEqual(EXPECTED_BOARD);
-  });
+test("failure and retry recording", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const dir = resolve("artifacts/p3-full-board"); mkdirSync(dir,{recursive:true});
+  const context = await browser.newContext({ viewport:{width:390,height:844},recordVideo:{dir,size:{width:390,height:844}} });
+  const page = await context.newPage(); await open(page);
+  for (const [id,row,col] of loss) await drag(page,id,row,col);
+  const failed = await state(page); expect(failed.status).toBe("lost");
+  await page.screenshot({path:resolve(dir,"failed.png")});
+  const card = failed.layout.resultCard;
+  await page.mouse.click(card.x + card.width - 50, card.y + 70);
+  expect((await state(page)).status).toBe("playing"); expect((await state(page)).occupiedCells).toBe(37);
+  await page.screenshot({path:resolve(dir,"retry.png")});
+  await page.setViewportSize({width:320,height:568}); await expect.poll(async () => (await state(page)).layout.width).toBe(320);
+  await page.screenshot({path:resolve(dir,"small-mobile.png")});
+  await page.setViewportSize({width:844,height:390}); await expect.poll(async () => (await state(page)).layout.width).toBe(844);
+  await page.screenshot({path:resolve(dir,"landscape.png")});
+  const video=page.video(); await context.close(); if(video) copyFileSync(await video.path(),resolve(dir,"failure-retry.webm"));
 });

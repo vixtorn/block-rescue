@@ -39,10 +39,10 @@ export class ResultScene {
       return;
     }
 
-    const card = layout.resultCard;
-    const button = layout.resultButton;
     const won = status === "won";
-    this.graphics.rect(0, 0, layout.width, layout.height).fill({ color: 0x071020, alpha: 0.78 });
+    const card = won ? layout.resultCard : { x: layout.resultCard.x, y: layout.resultCard.y + 40, width: layout.resultCard.width, height: 110 };
+    const button = won ? layout.resultButton : { x: card.x + card.width - 92, y: card.y + 8, width: 84, height: 44 };
+    this.graphics.rect(0, 0, layout.width, layout.height).fill({ color: 0x071020, alpha: won ? 0.78 : 0.48 });
     this.graphics
       .roundRect(card.x, card.y, card.width, card.height, 20)
       .fill(0x203858)
@@ -57,16 +57,16 @@ export class ResultScene {
       this.graphics.circle(cx - 9, cy - 3, 2).fill(0x20304c).circle(cx + 9, cy - 3, 2).fill(0x20304c);
       this.graphics.circle(cx, cy + 6, 2).fill(0xbd695b);
     }
-    this.heading.text = won ? "CAT RESCUED!" : "TRY AGAIN!";
+    this.heading.text = won ? "CAT RESCUED!" : "FAILED";
     this.heading.style.fontSize = layout.width < 360 ? 24 : 28;
-    this.heading.position.set(card.x + card.width / 2, card.y + 48);
-    this.message.text = won ? "Three locks opened. Great rescue!" : "You can save the cat. Try another way!";
+    this.heading.position.set(card.x + (won ? card.width / 2 : 70), card.y + (won ? 48 : 30));
+    this.message.text = won ? "You saved the cat!" : "No more moves";
     this.message.style.fontSize = layout.width < 360 ? 12 : 14;
-    this.message.position.set(card.x + card.width / 2, card.y + 88);
+    this.message.position.set(card.x + (won ? card.width / 2 : 85), card.y + (won ? 88 : 72));
     this.graphics
       .roundRect(button.x, button.y, button.width, button.height, 14)
       .fill(won ? 0x73d6a3 : 0xffc174);
-    this.buttonLabel.text = won ? "PLAY NOW" : "RETRY";
+    this.buttonLabel.text = won ? "PLAY AGAIN" : "Retry?";
     this.buttonLabel.position.set(button.x + button.width / 2, button.y + button.height / 2);
     this.buttonRect = button;
     this.replayLabel.visible = won;

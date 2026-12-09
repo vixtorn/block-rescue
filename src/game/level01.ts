@@ -1,14 +1,14 @@
 import { BOARD_SIZE, type BoardState } from "./types";
 
 export const LEVEL_01_ROWS = [
-  "........",
-  ".##...#.",
-  "#..##..#",
-  "...#..#.",
-  "##..####",
-  "#####..#",
-  "....####",
-  ".#...#..",
+  "########",
+  "########",
+  "#......#",
+  "#.......",
+  "#.......",
+  "#.......",
+  "########",
+  "########",
 ] as const;
 
 export function createLevel01Board(): boolean[][] {

@@ -1,41 +1,28 @@
 import { Container, Graphics } from "pixi.js";
-import type { MoveResult } from "../game/GameSession";
 import type { ResponsiveLayout } from "../layout/ResponsiveLayout";
 
 export class EffectsController {
   readonly container = new Container();
   private readonly graphics = new Graphics();
-  private age = 2;
-  private rows: readonly number[] = [];
-  private columns: readonly number[] = [];
-  private lockStart = 0;
-  private lockEnd = 0;
-
+  age = -1;
   constructor() { this.container.addChild(this.graphics); }
-  play(result: Extract<MoveResult, { accepted: true }>): void {
-    this.rows = result.clearedRows; this.columns = result.clearedColumns;
-    this.lockEnd = result.locksOpened;
-    this.lockStart = Math.max(0, this.lockEnd - this.rows.length - this.columns.length);
-    this.age = 0;
-  }
-  reset(): void { this.age = 2; this.graphics.clear(); }
+  start(): void { if (this.age < 0) this.age = 0; }
+  reset(): void { this.age = -1; this.graphics.clear(); }
   update(delta: number, layout: ResponsiveLayout): void {
-    if (this.age >= 1.15) return;
-    this.age += delta;
-    this.graphics.clear();
-    const size = layout.board.width / 8;
-    const flash = Math.max(0, 1 - this.age / 0.5) * 0.7;
-    for (const row of this.rows) this.graphics.rect(layout.board.x, layout.board.y + row * size, layout.board.width, size).fill({ color: 0xffecb1, alpha: flash });
-    for (const col of this.columns) this.graphics.rect(layout.board.x + col * size, layout.board.y, size, layout.board.height).fill({ color: 0xffecb1, alpha: flash });
-    for (let i = this.lockStart; i < this.lockEnd; i++) {
-      const x = layout.locks.x + i * 18 + 9;
-      const y = layout.locks.y + 9;
-      const a = Math.max(0, 1 - this.age / 1.1);
-      this.graphics.circle(x, y, 14 + this.age * 16).stroke({ color: 0xffdf80, width: 3, alpha: a });
-      for (let j = 0; j < 6; j++) {
-        const angle = j * Math.PI / 3;
-        const distance = 12 + this.age * 25;
-        this.graphics.circle(x + Math.cos(angle) * distance, y + Math.sin(angle) * distance, 2.5 * a).fill({ color: 0xffd46f, alpha: a });
+    if (this.age < 0 || this.age >= 2.3) return;
+    this.age += delta; this.graphics.clear();
+    const board = layout.board;
+    if (this.age < 0.85) {
+      const waveX = board.x + board.width * Math.max(0, (this.age - 0.15) / 0.7);
+      this.graphics.roundRect(board.x, board.y, board.width, board.height, 8).fill({ color: 0xfff5bb, alpha: Math.max(0, 0.24 - this.age * 0.22) });
+      this.graphics.rect(waveX - 9, board.y, 18, board.height).fill({ color: 0xffffff, alpha: 0.28 });
+    }
+    if (this.age >= 0.85 && this.age < 1.8) {
+      const row = Math.min(7, Math.floor((this.age - 0.85) / 0.1));
+      for (let i = 0; i < 8; i++) {
+        const x = board.x + (i + 0.5) * board.width / 8;
+        const y = board.y + (row + 0.5) * board.height / 8;
+        this.graphics.circle(x, y - (this.age - 0.85) * 10, 2.2).fill({ color: 0xffd984, alpha: 0.75 });
       }
     }
   }
