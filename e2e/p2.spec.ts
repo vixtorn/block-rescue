@@ -174,17 +174,17 @@ test("two win and replay cycles each run one celebration", async ({ page }) => {
 test("win, full-board celebration and replay recording", async ({ browser }) => {
   test.setTimeout(120_000);
   const dir = resolve("artifacts/p3-premium"); mkdirSync(dir, { recursive: true });
-  const context = await browser.newContext({ viewport: { width:390,height:844 }, recordVideo:{ dir, size:{width:390,height:844} } });
+  const context = await browser.newContext({ viewport: { width:390,height:844 }, ...(process.env.P34_NO_CAPTURE ? {} : { recordVideo:{ dir, size:{width:390,height:844} } }) });
   const page = await context.newPage(); await open(page); const started = Date.now();
-  await page.screenshot({ path:resolve(dir,"initial-portrait.png") });
-  await page.screenshot({ path:resolve(dir,"cat-and-cage.png") });
+  if (!process.env.P34_NO_CAPTURE) await page.screenshot({ path:resolve(dir,"initial-portrait.png") });
+  if (!process.env.P34_NO_CAPTURE) await page.screenshot({ path:resolve(dir,"cat-and-cage.png") });
   await expect.poll(async () => (await state(page)).tutorialActive, { timeout:6000 }).toBe(true);
-  await page.screenshot({ path:resolve(dir,"new-tutorial-hand.png") });
+  if (!process.env.P34_NO_CAPTURE) await page.screenshot({ path:resolve(dir,"new-tutorial-hand.png") });
   for (const [index, [id,row,col]] of win.entries()) {
     await drag(page,id,row,col);
-    if (index === 0) await page.screenshot({ path:resolve(dir,"colored-pieces.png") });
-    if (index === 4) await page.screenshot({ path:resolve(dir,"mid-game.png") });
-    if (index === 7) await page.screenshot({ path:resolve(dir,"near-completion.png") });
+    if (index === 0) if (!process.env.P34_NO_CAPTURE) await page.screenshot({ path:resolve(dir,"colored-pieces.png") });
+    if (index === 4) if (!process.env.P34_NO_CAPTURE) await page.screenshot({ path:resolve(dir,"mid-game.png") });
+    if (index === 7) if (!process.env.P34_NO_CAPTURE) await page.screenshot({ path:resolve(dir,"near-completion.png") });
     if (index < 8) await page.waitForTimeout(1000);
   }
   console.log(`Automated winning path ${Date.now() - started} ms`);
@@ -193,17 +193,17 @@ test("win, full-board celebration and replay recording", async ({ browser }) => 
   expect((await state(page)).celebrationCount).toBe(1);
   const colors = (await state(page)).boardColors.flat().filter(value => value !== null);
   expect(new Set(colors).size).toBe(3);
-  await page.screenshot({ path:resolve(dir,"full-board.png") });
-  await page.waitForTimeout(1000); await page.screenshot({ path:resolve(dir,"cascading-clear.png") });
+  if (!process.env.P34_NO_CAPTURE) await page.screenshot({ path:resolve(dir,"full-board.png") });
+  await page.waitForTimeout(1000); if (!process.env.P34_NO_CAPTURE) await page.screenshot({ path:resolve(dir,"cascading-clear.png") });
   expect((await state(page)).boardRows.every(row => row === "########")).toBe(true);
   await page.mouse.click(40,40);
   expect((await state(page)).occupiedCells).toBe(64);
   expect((await state(page)).celebrationCount).toBe(1);
   await expect.poll(async () => (await state(page)).celebrationAge, { intervals:[50] }).toBeGreaterThanOrEqual(1.7);
-  await page.screenshot({ path:resolve(dir,"cage-opening.png") });
-  await page.screenshot({ path:resolve(dir,"cat-rescued.png") });
+  if (!process.env.P34_NO_CAPTURE) await page.screenshot({ path:resolve(dir,"cage-opening.png") });
+  if (!process.env.P34_NO_CAPTURE) await page.screenshot({ path:resolve(dir,"cat-rescued.png") });
   await expect.poll(async () => (await state(page)).celebrationAge, { intervals:[50] }).toBeGreaterThanOrEqual(2.3);
-  await page.screenshot({ path:resolve(dir,"win-endcard.png") });
+  if (!process.env.P34_NO_CAPTURE) await page.screenshot({ path:resolve(dir,"win-endcard.png") });
   expect((await state(page)).celebrationAge).toBeGreaterThanOrEqual(2.3);
   const result = await state(page); const button = result.layout.resultButton;
   await page.mouse.click(button.x + button.width/2, button.y + button.height/2);
@@ -215,20 +215,20 @@ test("win, full-board celebration and replay recording", async ({ browser }) => 
 test("failure and retry recording", async ({ browser }) => {
   test.setTimeout(90_000);
   const dir = resolve("artifacts/p3-premium"); mkdirSync(dir,{recursive:true});
-  const context = await browser.newContext({ viewport:{width:390,height:844},recordVideo:{dir,size:{width:390,height:844}} });
+  const context = await browser.newContext({ viewport:{width:390,height:844},...(process.env.P34_NO_CAPTURE ? {} : {recordVideo:{dir,size:{width:390,height:844}}}) });
   const page = await context.newPage(); await open(page);
   for (const [id,row,col] of loss) await drag(page,id,row,col);
   const failed = await state(page); expect(failed.status).toBe("lost");
-  await page.screenshot({path:resolve(dir,"failed-retry.png")});
+  if (!process.env.P34_NO_CAPTURE) await page.screenshot({path:resolve(dir,"failed-retry.png")});
   const card = failed.layout.resultCard;
   await page.mouse.click(card.x + card.width - 50, card.y + 70);
   expect((await state(page)).status).toBe("playing"); expect((await state(page)).occupiedCells).toBe(37);
-  await page.screenshot({path:resolve(dir,"retry.png")});
+  if (!process.env.P34_NO_CAPTURE) await page.screenshot({path:resolve(dir,"retry.png")});
   await page.setViewportSize({width:320,height:568}); await expect.poll(async () => (await state(page)).layout.width).toBe(320);
-  await page.screenshot({path:resolve(dir,"small-mobile.png")});
+  if (!process.env.P34_NO_CAPTURE) await page.screenshot({path:resolve(dir,"small-mobile.png")});
   await page.setViewportSize({width:844,height:390}); await expect.poll(async () => (await state(page)).layout.width).toBe(844);
-  await page.screenshot({path:resolve(dir,"landscape.png")});
+  if (!process.env.P34_NO_CAPTURE) await page.screenshot({path:resolve(dir,"landscape.png")});
   await page.setViewportSize({width:1440,height:900}); await expect.poll(async () => (await state(page)).layout.width).toBe(1440);
-  await page.screenshot({path:resolve(dir,"desktop.png")});
+  if (!process.env.P34_NO_CAPTURE) await page.screenshot({path:resolve(dir,"desktop.png")});
   const video=page.video(); await context.close(); if(video) copyFileSync(await video.path(),resolve(dir,"failure-retry.webm"));
 });

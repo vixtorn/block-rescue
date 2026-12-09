@@ -49,7 +49,7 @@ export function computeResponsiveLayout(width: number, height: number): Responsi
     const catY = 42;
     const progressY = catY + catSize + 6;
     const boardSize = Math.min(safeWidth - 32, safeHeight * (tall ? 0.46 : 0.48), 480);
-    const boardY = Math.max(progressY + 38, (safeHeight - (boardSize + 100)) / 2);
+    const boardY = Math.max(progressY + 38, (safeHeight - (boardSize + 100)) / 2 + Math.min(24, Math.max(0, (safeHeight - 700) * 0.12)));
     const trayY = boardY + boardSize + 12;
     const cardWidth = Math.min(safeWidth - 32, 420);
     const cardHeight = 190;

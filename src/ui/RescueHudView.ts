@@ -36,14 +36,13 @@ export class RescueHudView {
 
     const mute = { x: layout.trayMode === "column" ? layout.width - 50 : layout.tray.x + layout.tray.width - 44, y: 6, width: 44, height: 44 };
     this.muteRect = mute;
-    this.graphics.roundRect(mute.x, mute.y, mute.width, mute.height, 9).fill(0x263d60);
     const sx = mute.x + 11, sy = mute.y + 13;
     this.graphics.moveTo(sx, sy + 6).lineTo(sx + 5, sy + 6).lineTo(sx + 11, sy + 1)
-      .lineTo(sx + 11, sy + 21).lineTo(sx + 5, sy + 16).lineTo(sx, sy + 16).closePath().fill(0xeaf1ff);
+      .lineTo(sx + 11, sy + 21).lineTo(sx + 5, sy + 16).lineTo(sx, sy + 16).closePath().stroke({ color:0xd9e2ef,width:1.7,cap:"round",join:"round" });
     if (soundState === "ready") {
-      this.graphics.moveTo(sx + 14, sy + 6).quadraticCurveTo(sx + 21, sy + 11, sx + 14, sy + 16).stroke({ color:0xeaf1ff,width:2 });
+      this.graphics.moveTo(sx + 14, sy + 6).quadraticCurveTo(sx + 21, sy + 11, sx + 14, sy + 16).stroke({ color:0xd9e2ef,width:1.7,cap:"round",join:"round" });
     } else if (soundState === "muted") {
-      this.graphics.moveTo(sx + 14, sy + 6).lineTo(sx + 22, sy + 16).moveTo(sx + 22, sy + 6).lineTo(sx + 14, sy + 16).stroke({ color:0xffa48e,width:2 });
+      this.graphics.moveTo(sx + 14, sy + 6).lineTo(sx + 22, sy + 16).moveTo(sx + 22, sy + 6).lineTo(sx + 14, sy + 16).stroke({ color:0xd9e2ef,width:1.7,cap:"round",join:"round" });
     } else {
       this.graphics.circle(sx + 18, sy + 10, 7).fill(0xffc174);
       this.graphics.moveTo(sx + 18, sy + 6).lineTo(sx + 18, sy + 11).stroke({ color:0x20304c,width:2 });
@@ -55,7 +54,7 @@ export class RescueHudView {
     this.cageBack.width = rect.width; this.cageBack.height = rect.height;
     this.cat.width = rect.width * 0.95; this.cat.height = rect.height * 0.95;
     const escape = status === "won" ? rescueProgress : 0;
-    this.cat.position.set(rect.x + rect.width * (0.025 + 0.38 * escape), rect.y + rect.height * 0.03 + Math.sin(time * (escape ? 5 : 2)) * (escape ? 2 : 0.5));
+    this.cat.position.set(rect.x + rect.width * (0.025 + 0.38 * escape), rect.y - rect.height * 0.03 + Math.sin(time * (escape ? 5 : 2)) * (escape ? 2 : 0.5));
     this.cageDoor.position.set(rect.x + rect.width * 0.17, rect.y);
     this.cageDoor.width = rect.width * (1 - 0.9 * escape); this.cageDoor.height = rect.height;
     this.cat.tint = progress > 0.7 ? 0xfff4df : 0xffffff;
