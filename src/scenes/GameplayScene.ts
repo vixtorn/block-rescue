@@ -13,6 +13,7 @@ import { TutorialView } from "../ui/TutorialView";
 import { EffectsController } from "../fx/EffectsController";
 import { AudioController } from "../audio/AudioController";
 import { RESCUE, easedProgress } from "../fx/RescueTimeline";
+import type { CtaResult } from "../platform/AdBridge";
 
 export class GameplayScene {
   readonly container = new Container();
@@ -33,10 +34,12 @@ export class GameplayScene {
   private readonly celebrationSounds: string[] = [];
   private celebrationColors: readonly (readonly (number | null)[])[] = [];
   private layout: ResponsiveLayout;
+  private active = false;
 
   constructor(canvas: HTMLCanvasElement, width: number, height: number, handTexture: Texture, rescueTextures: RescueTextures,
-    private readonly onCta: () => void = () => window.dispatchEvent(new CustomEvent("block-rescue:cta"))) {
+    private readonly onCta: () => CtaResult, private readonly onGameplayInteraction: () => void) {
     this.layout = computeResponsiveLayout(width, height);
+    this.audio.setPlatformActive(false);
     this.tutorial = new TutorialView(handTexture);
     this.hudView = new RescueHudView(rescueTextures);
     this.resultScene = new ResultScene(rescueTextures.cat);
@@ -57,8 +60,9 @@ export class GameplayScene {
       trayView: this.trayView,
       ghostLayer: this.ghostLayer,
       getLayout: () => this.layout,
+      isActive: () => this.active,
       isUiPoint: (point) => this.isUiPoint(point),
-      activateUiPoint: (point) => this.activateUiPoint(point),
+      activateUiPoint: (point, trusted) => this.activateUiPoint(point, trusted),
       onStateChanged: () => this.renderState(),
       onInteract: (point, trusted) => {
         this.tutorial.interact();
@@ -70,6 +74,7 @@ export class GameplayScene {
       onFeedback: (kind, result) => {
         this.audio.play(kind);
         if (kind === "place" && result?.accepted) {
+          this.onGameplayInteraction();
           this.boardView.colorCells(result.placedCells, PIECE_COLORS[result.pieceId]);
           if (result.completedRows.length) this.audio.play("row");
           if (result.status === "won" && this.effects.age < 0) { this.celebrationCount++; this.celebrationColors = this.boardView.getColors(); this.effects.start(); }
@@ -83,6 +88,13 @@ export class GameplayScene {
     this.dragController.cancel();
     this.layout = computeResponsiveLayout(width, height);
     this.renderState();
+  }
+
+  setActive(active: boolean): void {
+    if (this.active === active) return;
+    this.active = active;
+    if (!active) this.dragController.cancel();
+    this.audio.setPlatformActive(active);
   }
 
   reset(): void {
@@ -105,6 +117,7 @@ export class GameplayScene {
   }
 
   update(deltaSeconds: number): void {
+    if (!this.active) return;
     this.elapsed += deltaSeconds;
     this.hudElapsed += deltaSeconds;
     if (this.hudElapsed >= 1 / 15) {
@@ -139,6 +152,7 @@ export class GameplayScene {
       ctaCount: this.ctaCount,
       resultVisible: this.resultScene.container.visible,
       ctaFeedbackVisible: this.resultScene.demoFeedbackVisible,
+      platformActive: this.active,
       kitten: this.hudView.diagnostics(),
       boardRows: boardToRows(this.session.getBoard()),
       boardColors: this.boardView.getColors(),
@@ -168,11 +182,16 @@ export class GameplayScene {
       : (this.session.status === "lost" || this.effects.age >= RESCUE.endCard) && this.resultScene.actionAt(point) !== null;
   }
 
-  private activateUiPoint(point: Point): void {
+  private activateUiPoint(point: Point, trusted: boolean): void {
     if (this.session.status === "playing" || (this.session.status === "won" && this.effects.age < RESCUE.endCard)) return;
     const action = this.resultScene.actionAt(point);
     if (action === "replay" || (action === "primary" && this.session.status === "lost")) this.reset();
-    else if (action === "primary") { this.ctaCount++; this.onCta(); this.resultScene.showDemoFeedback(); this.renderState(); }
+    else if (action === "primary" && trusted) {
+      this.ctaCount++;
+      const result = this.onCta();
+      if (result !== "opened") this.resultScene.showDemoFeedback(result === "failed" ? "Store unavailable. Try again." : undefined);
+      this.renderState();
+    }
   }
 }
 
@@ -187,6 +206,7 @@ export interface GameDebugSnapshot {
   readonly ctaCount: number;
   readonly resultVisible: boolean;
   readonly ctaFeedbackVisible: boolean;
+  readonly platformActive: boolean;
   readonly kitten: ReturnType<RescueHudView["diagnostics"]>;
   readonly boardRows: readonly string[];
   readonly boardColors: readonly (readonly (number | null)[])[];

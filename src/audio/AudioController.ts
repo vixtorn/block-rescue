@@ -7,6 +7,7 @@ export class AudioController {
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
   private mutedByUser = false;
+  private platformActive = true;
   private pending = false;
   private generation = 0;
   private failed = false;
@@ -24,13 +25,13 @@ export class AudioController {
   get muted(): boolean { return this.mutedByUser; }
   get state(): AudioState {
     if (this.mutedByUser) return "muted";
-    if (this.context?.state === "running" && !document.hidden) return "ready";
+    if (this.context?.state === "running" && !document.hidden && this.platformActive) return "ready";
     return this.failed ? "unavailable" : "waiting";
   }
 
   // Called synchronously from the native pointer event, before any async work.
   gesture(confirm = false): void {
-    if (this.destroyed || this.mutedByUser || document.hidden) return;
+    if (this.destroyed || this.mutedByUser || document.hidden || !this.platformActive) return;
     if (import.meta.env.DEV) this.lastUserActivation = navigator.userActivation?.isActive ?? false;
     if (confirm) this.confirmationPending = true;
     if (this.state === "ready") { if (this.confirmationPending) { this.confirmationPending = false; this.play("confirm"); } return; }
@@ -61,7 +62,10 @@ export class AudioController {
         }
       }, 1800);
       void resumed.then(() => {
-        if (this.generation !== generation || this.destroyed) return;
+        if (this.generation !== generation || this.destroyed) {
+          if (!this.destroyed && !this.platformActive) void context.suspend().catch(() => {});
+          return;
+        }
         this.clearTimer(); this.pending = false; this.failed = context.state !== "running";
         if (this.failed) this.error = `Audio remains ${context.state}; tap the speaker to retry.`;
         if (!this.failed && this.confirmationPending && !this.mutedByUser && !document.hidden) {
@@ -148,6 +152,19 @@ export class AudioController {
       activeVoices: this.voices.size, meowLoaded: !!this.meow };
   }
   stopVoices(): void { for (const voice of this.voices) { try { voice.stop(); } catch { /* already stopped */ } } this.voices.clear(); }
+  setPlatformActive(active: boolean): void {
+    if (this.destroyed || this.platformActive === active) return;
+    this.platformActive = active;
+    if (!active) {
+      this.generation++; this.pending = false; this.confirmationPending = false; this.clearTimer(); this.stopVoices();
+      if (this.context) void this.context.suspend().catch(() => {});
+    } else if (this.context && !this.mutedByUser && !document.hidden) {
+      const context = this.context; const generation = ++this.generation;
+      void context.resume().then(() => {
+        if ((generation !== this.generation || !this.platformActive) && !this.destroyed && !this.platformActive) void context.suspend().catch(() => {});
+      }).catch(() => { /* A later trusted gesture can retry. */ });
+    }
+  }
   destroy(): void {
     this.destroyed = true; this.generation++; this.clearTimer(); document.removeEventListener("visibilitychange", this.onVisibility);
     this.stopVoices(); if (this.context) void this.context.close(); this.context = null; this.master = null; this.analyser = null;

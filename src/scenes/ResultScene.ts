@@ -86,7 +86,7 @@ export class ResultScene {
     if (this.replayRect && contains(this.replayRect, point)) return "replay";
     return null;
   }
-  showDemoFeedback(): void { this.demoVisible = true; }
+  showDemoFeedback(message = "Store destination not configured"): void { this.demoLabel.text = message; this.demoVisible = true; }
   get demoFeedbackVisible(): boolean { return this.demoVisible; }
   reset(): void { this.demoVisible = false; }
 }

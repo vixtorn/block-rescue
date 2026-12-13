@@ -4,13 +4,29 @@ import handUrl from "../assets/art/tutorial-hand.webp?url";
 import catUrl from "../assets/art/cat.webp?url";
 import cageBackUrl from "../assets/art/cage-back.webp?url";
 import cageDoorUrl from "../assets/art/cage-door.webp?url";
+import { createAdBridge } from "../platform/createAdBridge";
+import { AD_CONFIG } from "../platform/config";
+import { isMraidHost } from "../platform/MraidBridge";
 
 export class GameApp {
   readonly application = new Application();
   private scene: GameplayScene | null = null;
   private resizeObserver: ResizeObserver | null = null;
+  private disposed = false;
+  private initialized = false;
+  private initStarted = false;
+  private readonly host: unknown = (window as unknown as { mraid?: unknown }).mraid;
+  private readonly bridge = createAdBridge(AD_CONFIG, this.host, document, navigator.userAgent, navigator.maxTouchPoints, () => window.dispatchEvent(new CustomEvent("block-rescue:cta")));
+  private readonly unsubscribe = this.bridge.subscribe(active => this.scene?.setActive(active));
 
   async init(root: HTMLElement): Promise<void> {
+    if (this.initStarted || this.disposed) throw new Error("GameApp has already been initialized or disposed");
+    this.initStarted = true;
+    this.bridge.initialize();
+    if (AD_CONFIG.mode === "mraid" || (AD_CONFIG.mode === "auto" && isMraidHost(this.host))) {
+      const top = Math.max(0, AD_CONFIG.safeArea.top), bottom = Math.max(0, AD_CONFIG.safeArea.bottom);
+      root.style.top = `${top}px`; root.style.bottom = `${bottom}px`; root.style.height = `calc(100% - ${top + bottom}px)`;
+    }
     await this.application.init({
       width: Math.max(1, root.clientWidth),
       height: Math.max(1, root.clientHeight),
@@ -21,6 +37,8 @@ export class GameApp {
       backgroundColor: 0x101a31,
       hello: false,
     });
+    this.initialized = true;
+    if (this.disposed) { this.application.destroy({ removeView: true }); return; }
 
     const canvas = this.application.canvas as HTMLCanvasElement;
     canvas.setAttribute("aria-label", "Block Rescue: fill the board with pieces to rescue the cat");
@@ -34,7 +52,10 @@ export class GameApp {
       [handUrl, catUrl, cageBackUrl, cageDoorUrl].map(url => Assets.load<Texture>(url)),
     );
     if (!handTexture || !cat || !cageBack || !cageDoor) throw new Error("Unable to load game artwork");
-    this.scene = new GameplayScene(canvas, root.clientWidth, root.clientHeight, handTexture, { cat, cageBack, cageDoor });
+    if (this.disposed) return;
+    this.scene = new GameplayScene(canvas, root.clientWidth, root.clientHeight, handTexture, { cat, cageBack, cageDoor },
+      () => this.bridge.openCta(), () => this.bridge.noteGameplayInteraction());
+    this.scene.setActive(this.bridge.active);
     this.application.stage.addChild(this.scene.container);
     this.application.ticker.add(this.update);
     this.resizeObserver = new ResizeObserver(() => {
@@ -51,6 +72,10 @@ export class GameApp {
   }
 
   destroy(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.unsubscribe(); this.bridge.dispose();
+    if (!this.initialized) return;
     this.application.ticker.remove(this.update);
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;

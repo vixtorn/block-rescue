@@ -22,5 +22,6 @@ void gameApp
     }
   })
   .catch(() => {
+    gameApp.destroy();
     root.innerHTML = "<section class='startup-error' role='alert'><h1>BLOCK RESCUE</h1><p>This browser could not start the WebGL game. Try a browser with WebGL enabled.</p></section>";
   });
