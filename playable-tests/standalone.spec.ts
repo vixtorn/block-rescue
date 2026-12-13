@@ -1,7 +1,7 @@
 import { expect, test, type Page, type BrowserContext } from "@playwright/test";
-import { mkdtempSync, copyFileSync, readFileSync, readdirSync, unlinkSync, rmdirSync } from "node:fs";
+import { existsSync, mkdtempSync, copyFileSync, readFileSync, readdirSync, unlinkSync, rmdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { extname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createServer, type Server } from "node:http";
 import { GameSession } from "../src/game/GameSession";
@@ -47,6 +47,11 @@ function cellPoint(layout: ResponsiveLayout, row: number, col: number): readonly
   return [layout.board.x + (col + 0.5) * layout.board.width / 8, layout.board.y + (row + 0.5) * layout.board.width / 8];
 }
 function color(rgb: number[]): number { return rgb[0]! * 65536 + rgb[1]! * 256 + rgb[2]!; }
+async function expectLogo(page: Page, layout: ResponsiveLayout): Promise<void> {
+  const points = Array.from({ length: 200 }, (_, index) => [layout.logo.x + 3 + (index % 20) * (layout.logo.width - 6) / 20, layout.logo.y + 3 + Math.floor(index / 20) * (layout.logo.height - 6) / 10] as const);
+  const pixels = await samples(page, points);
+  expect(pixels.filter(([r,g,b]) => r! > 180 && g! > 125 && r! > b! * 1.2).length).toBeGreaterThan(5);
+}
 async function waitForCell(page: Page, layout: ResponsiveLayout, row: number, col: number, expected: number): Promise<void> {
   await expect.poll(async () => color((await samples(page, [cellPoint(layout,row,col)]))[0]!), { timeout: 8000 }).toBe(expected);
 }
@@ -111,6 +116,12 @@ test("static validation: one self-contained file, original assets and bundled no
     const encoded = readFileSync(resolve(path)).toString("base64");
     expect(html.split(encoded)).toHaveLength(2);
   }
+  const svgUri = html.match(/data:image\/svg\+xml,[^`\s]+/)?.[0];
+  expect(svgUri).toBeTruthy();
+  const svg = decodeURIComponent(svgUri!.slice("data:image/svg+xml,".length));
+  expect(svg).toContain("SAVE THE CAT!"); expect(svg).toMatch(/id=['"]bottom['"]/);
+  expect(svg).toContain("xlink:href");
+  expect(svg).not.toMatch(/<(?:script|foreignObject)\b|(?:href|src)\s*=\s*["'](?:https?:|\/\/)/i);
   for (const forbidden of ["__VITE_PRELOAD__", "sourceMappingURL=", "/@vite/client", "__blockRescueDebug", "https://play.google.com/store/apps/details?id=example.game"]) expect(html).not.toContain(forbidden);
   const structure = await page.evaluate(text => {
     const doc = new DOMParser().parseFromString(text, "text/html");
@@ -131,6 +142,7 @@ test("isolated file: full win, replay, genuine loss and retry", async ({ page })
   const catPixels = await samples(page, catPoints);
   expect(catPixels.filter(([r,g,b]) => r! > 130 && r! > g! * 1.15 && g! > b! * 1.1).length).toBeGreaterThan(5);
   expect(catPixels.filter(([r,g,b]) => r! > 95 && Math.abs(r! - g!) < 28 && Math.abs(g! - b!) < 35).length).toBeGreaterThan(5);
+  await expectLogo(page, layout);
   const tutorialEdge = [layout.board.x + 3, layout.board.y + layout.board.width / 16] as const;
   await expect.poll(async () => (await samples(page,[tutorialEdge]))[0]![0], { timeout: 6000 }).toBeGreaterThan(160);
   await page.mouse.click(8,8); await expect.poll(async () => (await audioState(page)).state).toBe("running");
@@ -145,8 +157,8 @@ test("isolated file: full win, replay, genuine loss and retry", async ({ page })
   const replay = layout.resultReplay; await page.mouse.click(replay.x + replay.width/2, replay.y + replay.height/2);
   await waitForCell(page,layout,0,0,0x40516d);
   const failed = await runPath(page,layout,loss); expect(failed.status).toBe("lost");
-  const card = layout.resultCard; const retry = [card.x + card.width - 50,card.y + 70] as const;
-  await expect.poll(async () => color((await samples(page,[[card.x + card.width - 85,card.y + 70]]))[0]!), { timeout:5000 }).toBe(0xffc174);
+  const button = layout.failureButton; const retry = [button.x + button.width / 2, button.y + button.height / 2] as const;
+  await expect.poll(async () => color((await samples(page,[[button.x + 10,button.y + button.height / 2]]))[0]!), { timeout:5000 }).toBe(0xffbc70);
   await page.mouse.click(...retry); await waitForCell(page,layout,0,0,0x40516d);
   await place(page,layout,new GameSession(),"P1",0,0); expect((await audioState(page)).oscillators).toBe(mutedCount);
   expect(errors).toEqual([]);
@@ -251,4 +263,23 @@ test("test-only configured build routes one intentional CTA through MRAID", asyn
     const replay = layout.resultReplay; await page.mouse.click(replay.x + replay.width/2,replay.y + replay.height/2);
     await waitForCell(page,layout,0,0,0x40516d); expect(await page.evaluate(() => window.__mraidMock.opened)).toHaveLength(1);
   } finally { await context.close(); unlinkSync(join(variantDir,"index.html")); rmdirSync(variantDir); }
+});
+
+test("standard production build renders the same logo", async ({ page }) => {
+  const root = resolve("dist");
+  test.skip(!existsSync(join(root,"index.html")), "Run npm run build to verify the optional standard output");
+  const normalServer = createServer((request, response) => {
+    const pathname = decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname);
+    const target = resolve(root, `.${pathname === "/" ? "/index.html" : pathname}`);
+    if ((!target.startsWith(root + sep) && target !== root) || !existsSync(target)) { response.writeHead(404); response.end(); return; }
+    const types: Record<string,string> = { ".html":"text/html", ".js":"text/javascript", ".css":"text/css", ".webp":"image/webp", ".svg":"image/svg+xml" };
+    response.writeHead(200,{"Content-Type":types[extname(target)] ?? "application/octet-stream"}); response.end(readFileSync(target));
+  });
+  await new Promise<void>(done => normalServer.listen(0,"127.0.0.1",done));
+  try {
+    const address=normalServer.address(); if (!address || typeof address === "string") throw new Error("server failed");
+    const errors: string[]=[]; page.on("pageerror",error=>errors.push(error.message));
+    await start(page,`http://127.0.0.1:${address.port}/index.html`);
+    await expectLogo(page,computeResponsiveLayout(390,844)); expect(errors).toEqual([]);
+  } finally { await new Promise<void>((done,reject)=>normalServer.close(error=>error ? reject(error) : done())); }
 });

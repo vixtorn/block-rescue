@@ -63,6 +63,10 @@ export class GameplayScene {
       isActive: () => this.active,
       isUiPoint: (point) => this.isUiPoint(point),
       activateUiPoint: (point, trusted) => this.activateUiPoint(point, trusted),
+      onUiPress: (point) => {
+        const pressed = this.session.status === "lost" && !!point && this.resultScene.actionAt(point) === "primary";
+        if (this.resultScene.setRetryPressed(pressed)) this.renderState();
+      },
       onStateChanged: () => this.renderState(),
       onInteract: (point, trusted) => {
         this.tutorial.interact();
@@ -151,6 +155,8 @@ export class GameplayScene {
       celebrationSounds: [...this.celebrationSounds],
       ctaCount: this.ctaCount,
       resultVisible: this.resultScene.container.visible,
+      resultText: this.resultScene.textContent,
+      retryPressed: this.resultScene.isRetryPressed,
       ctaFeedbackVisible: this.resultScene.demoFeedbackVisible,
       platformActive: this.active,
       kitten: this.hudView.diagnostics(),
@@ -205,6 +211,8 @@ export interface GameDebugSnapshot {
   readonly celebrationSounds: readonly string[];
   readonly ctaCount: number;
   readonly resultVisible: boolean;
+  readonly resultText: { readonly heading: string; readonly message: string; readonly button: string };
+  readonly retryPressed: boolean;
   readonly ctaFeedbackVisible: boolean;
   readonly platformActive: boolean;
   readonly kitten: ReturnType<RescueHudView["diagnostics"]>;

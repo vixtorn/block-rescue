@@ -26,6 +26,14 @@ describe("ResponsiveLayout", () => {
     expect(layout.tray.y).toBeGreaterThanOrEqual(0);
     expect(layout.tray.x + layout.tray.width).toBeLessThanOrEqual(viewport.width);
     expect(layout.tray.y + layout.tray.height).toBeLessThanOrEqual(viewport.height);
+    expect(layout.logo.width / layout.logo.height).toBe(2);
+    expect(layout.logo.y + layout.logo.height).toBeLessThanOrEqual(layout.cat.y);
+    expect(layout.logo.x + layout.logo.width).toBeLessThanOrEqual(layout.speaker.x);
+    expect(layout.failureCard.x).toBeGreaterThanOrEqual(0);
+    expect(layout.failureCard.y + layout.failureCard.height).toBeLessThanOrEqual(viewport.height);
+    expect(layout.failureButton.height).toBeGreaterThanOrEqual(44);
+    expect(layout.failureButton.x + layout.failureButton.width).toBe(layout.failureCard.x + layout.failureCard.width - 16);
+    expect(layout.failureButton.y + layout.failureButton.height).toBe(layout.failureCard.y + layout.failureCard.height - 16);
     if (viewport.orientation === "portrait") {
       expect(layout.cat.y + layout.cat.height).toBeLessThanOrEqual(layout.locks.y);
       expect(layout.locks.y + 14).toBeLessThanOrEqual(layout.board.y);

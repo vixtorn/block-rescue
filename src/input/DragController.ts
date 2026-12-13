@@ -18,6 +18,7 @@ interface DragControllerOptions {
   readonly isActive: () => boolean;
   readonly isUiPoint: (point: Point) => boolean;
   readonly activateUiPoint: (point: Point, trusted: boolean) => void;
+  readonly onUiPress: (point: Point | null) => void;
   readonly onStateChanged: () => void;
   readonly onInteract: (point: Point, trusted: boolean) => void;
   readonly onFeedback: (kind: "pickup" | "invalid" | "place", result?: MoveResult) => void;
@@ -66,6 +67,7 @@ export class DragController {
   }
 
   cancel(): void {
+    if (this.pendingUi) this.options.onUiPress(null);
     if (this.activeDrag) {
       this.options.trayView.show(this.activeDrag.pieceId);
     }
@@ -118,6 +120,7 @@ export class DragController {
     if (this.options.isUiPoint(point)) {
       this.activePointerId = event.pointerId;
       this.pendingUi = true;
+      this.options.onUiPress(point);
       this.capturePointer(event.pointerId);
       return;
     }
@@ -159,6 +162,11 @@ export class DragController {
     if (event.cancelable) {
       event.preventDefault();
     }
+    if (this.options.isActive() && event.pointerId === this.activePointerId && this.pendingUi) {
+      const point = this.toScreenPoint(event);
+      this.options.onUiPress(this.options.isUiPoint(point) ? point : null);
+      return;
+    }
     if (!this.options.isActive() || event.pointerId !== this.activePointerId || !this.activeDrag) {
       return;
     }
@@ -174,6 +182,7 @@ export class DragController {
     }
     const point = this.toScreenPoint(event);
     if (this.pendingUi) {
+      this.options.onUiPress(null);
       if (this.options.isUiPoint(point)) {
         this.options.activateUiPoint(point, event.isTrusted);
       }

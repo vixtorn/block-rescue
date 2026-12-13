@@ -12,7 +12,8 @@ export interface ResponsiveLayout {
   readonly width: number;
   readonly height: number;
   readonly orientation: "portrait" | "landscape";
-  readonly title: Point;
+  readonly logo: Rect;
+  readonly speaker: Rect;
   readonly restartButton: Rect;
   readonly locks: Point;
   readonly cat: Rect;
@@ -24,6 +25,8 @@ export interface ResponsiveLayout {
   readonly resultCard: Rect;
   readonly resultButton: Rect;
   readonly resultReplay: Rect;
+  readonly failureCard: Rect;
+  readonly failureButton: Rect;
 }
 
 export function computeResponsiveLayout(width: number, height: number): ResponsiveLayout {
@@ -38,16 +41,19 @@ export function computeResponsiveLayout(width: number, height: number): Responsi
     const offset = (safeWidth - contentWidth) / 2;
     const shift = <T extends Point>(value: T): T => ({ ...value, x: value.x + offset });
     return { ...base, width: safeWidth, height: safeHeight, orientation: "landscape",
-      title: shift(base.title), restartButton: shift(base.restartButton), locks: shift(base.locks),
+      logo: shift(base.logo), speaker: shift(base.speaker), restartButton: shift(base.restartButton), locks: shift(base.locks),
       cat: shift(base.cat), objective: shift(base.objective), board: shift(base.board),
       tray: shift(base.tray), instruction: shift(base.instruction), resultCard: shift(base.resultCard),
-      resultButton: shift(base.resultButton), resultReplay: shift(base.resultReplay) };
+      resultButton: shift(base.resultButton), resultReplay: shift(base.resultReplay),
+      failureCard: shift(base.failureCard), failureButton: shift(base.failureButton) };
   }
 
   if (orientation === "portrait") {
     const tall = safeHeight >= 700;
     const catSize = tall ? Math.min(140, safeHeight * 0.16) : Math.min(84, safeHeight * 0.15);
-    const catY = 42;
+    const logoHeight = tall ? Math.min(88, safeWidth * 0.22, safeHeight * 0.105) : Math.min(42, safeWidth * 0.13, safeHeight * 0.075);
+    const logoWidth = logoHeight * 2;
+    const catY = logoHeight + 8;
     const progressY = catY + catSize + 6;
     const boardSize = Math.min(safeWidth - 32, safeHeight * (tall ? 0.46 : 0.48), 480);
     const boardY = Math.max(progressY + 38, (safeHeight - (boardSize + 100)) / 2 + Math.min(45, Math.max(0, (safeHeight - 700) * 0.2)));
@@ -56,12 +62,15 @@ export function computeResponsiveLayout(width: number, height: number): Responsi
     const cardHeight = 190;
     const cardX = (safeWidth - cardWidth) / 2;
     const cardY = (safeHeight - cardHeight) / 2;
+    const failureWidth = Math.min(safeWidth - 32, 340);
+    const failureCard = { x: (safeWidth - failureWidth) / 2, y: (safeHeight - 150) / 2, width: failureWidth, height: 150 };
 
     return {
       width: safeWidth,
       height: safeHeight,
       orientation,
-      title: { x: 16, y: 16 },
+      logo: { x: (safeWidth - logoWidth) / 2, y: 3, width: logoWidth, height: logoHeight },
+      speaker: { x: safeWidth - 60, y: 6, width: 44, height: 44 },
       restartButton: { x: safeWidth - 96, y: 12, width: 80, height: 36 },
       locks: { x: safeWidth / 2 - 62, y: progressY },
       cat: { x: (safeWidth - catSize) / 2, y: catY, width: catSize, height: catSize },
@@ -78,6 +87,8 @@ export function computeResponsiveLayout(width: number, height: number): Responsi
         height: 50,
       },
       resultReplay: { x: cardX + (cardWidth - 110) / 2, y: cardY + cardHeight + 4, width: 110, height: 44 },
+      failureCard,
+      failureButton: { x: failureCard.x + failureCard.width - 141, y: failureCard.y + failureCard.height - 60, width: 125, height: 44 },
     };
   }
 
@@ -94,12 +105,16 @@ export function computeResponsiveLayout(width: number, height: number): Responsi
   const cardHeight = 190;
   const cardX = (safeWidth - cardWidth) / 2;
   const cardY = (safeHeight - cardHeight) / 2;
+  const failureWidth = Math.min(safeWidth - 32, 340);
+  const failureCard = { x: (safeWidth - failureWidth) / 2, y: (safeHeight - 150) / 2, width: failureWidth, height: 150 };
+  const logoWidth = Math.min(leftWidth - 12, 140);
 
   return {
     width: safeWidth,
     height: safeHeight,
     orientation,
-    title: { x: leftX + 6, y: 20 },
+    logo: { x: leftX + (leftWidth - logoWidth) / 2, y: 4, width: logoWidth, height: logoWidth / 2 },
+    speaker: { x: safeWidth - 50, y: 6, width: 44, height: 44 },
     restartButton: { x: leftX + 6, y: safeHeight - 54, width: leftWidth - 12, height: 38 },
     locks: { x: leftX + 8, y: 78 },
     cat: { x: leftX + (leftWidth - 100) / 2, y: 112, width: 100, height: 96 },
@@ -116,6 +131,8 @@ export function computeResponsiveLayout(width: number, height: number): Responsi
       height: 50,
     },
     resultReplay: { x: cardX + (cardWidth - 110) / 2, y: cardY + cardHeight + 4, width: 110, height: 44 },
+    failureCard,
+    failureButton: { x: failureCard.x + failureCard.width - 141, y: failureCard.y + failureCard.height - 60, width: 125, height: 44 },
   };
 }
 

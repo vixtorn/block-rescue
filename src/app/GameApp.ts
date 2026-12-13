@@ -4,6 +4,7 @@ import handUrl from "../assets/art/tutorial-hand.webp?url";
 import catUrl from "../assets/art/cat.webp?url";
 import cageBackUrl from "../assets/art/cage-back.webp?url";
 import cageDoorUrl from "../assets/art/cage-door.webp?url";
+import logoUrl from "../assets/logo/save-the-cat.svg?url";
 import { createAdBridge } from "../platform/createAdBridge";
 import { AD_CONFIG } from "../platform/config";
 import { isMraidHost } from "../platform/MraidBridge";
@@ -48,12 +49,12 @@ export class GameApp {
     canvas.style.userSelect = "none";
     root.replaceChildren(canvas);
 
-    const [handTexture, cat, cageBack, cageDoor] = await Promise.all(
-      [handUrl, catUrl, cageBackUrl, cageDoorUrl].map(url => Assets.load<Texture>(url)),
+    const [handTexture, cat, cageBack, cageDoor, logo] = await Promise.all(
+      [handUrl, catUrl, cageBackUrl, cageDoorUrl, logoUrl].map(url => Assets.load<Texture>(url)),
     );
-    if (!handTexture || !cat || !cageBack || !cageDoor) throw new Error("Unable to load game artwork");
+    if (!handTexture || !cat || !cageBack || !cageDoor || !logo) throw new Error("Unable to load game artwork");
     if (this.disposed) return;
-    this.scene = new GameplayScene(canvas, root.clientWidth, root.clientHeight, handTexture, { cat, cageBack, cageDoor },
+    this.scene = new GameplayScene(canvas, root.clientWidth, root.clientHeight, handTexture, { cat, cageBack, cageDoor, logo },
       () => this.bridge.openCta(), () => this.bridge.noteGameplayInteraction());
     this.scene.setActive(this.bridge.active);
     this.application.stage.addChild(this.scene.container);

@@ -14,7 +14,9 @@ npm run build:playable
 npm run test:playable
 ```
 
-`npm run build` produces the ordinary multi-file `dist/` build. `npm run build:playable` produces `dist-playable/index.html` (755,089 bytes for this checkpoint). Open that file directly in a browser for standalone review; run `npm ci` and the build command above to regenerate it. `npm run test:playable` validates and exercises the built file in isolated file and offline HTTP environments. Artwork and sound provenance are documented in [ASSETS.md](ASSETS.md).
+`npm run build` produces the ordinary multi-file `dist/` build. `npm run build:playable` produces `dist-playable/index.html` (759,873 bytes for this checkpoint). Open that file directly in a browser for standalone review; run `npm ci` and the build command above to regenerate it. `npm run test:playable` validates and exercises the built file in isolated file and offline HTTP environments. Artwork and sound provenance are documented in [ASSETS.md](ASSETS.md).
+
+P4.2.1 adds an original, path-based Street Arcade logo and a restrained NO MORE MOVES panel with a bottom-right RETRY action. Both remain subject to manual visual acceptance.
 
 In an ordinary browser, PLAY NOW emits the `block-rescue:cta` event and reports that no store destination is configured. Replay resets the puzzle and preserves the sound preference.
 

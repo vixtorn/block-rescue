@@ -3,12 +3,12 @@ import type { GameStatus } from "../game/types";
 import type { Point, Rect, ResponsiveLayout } from "../layout/ResponsiveLayout";
 import { RESCUE, easedProgress } from "../fx/RescueTimeline";
 
-export interface RescueTextures { readonly cat: Texture; readonly cageBack: Texture; readonly cageDoor: Texture }
+export interface RescueTextures { readonly cat: Texture; readonly cageBack: Texture; readonly cageDoor: Texture; readonly logo: Texture }
 
 export class RescueHudView {
   readonly container = new Container();
   private readonly graphics = new Graphics();
-  private readonly title = label("SAVE THE CAT!", 23, 0xf4f7ff, false);
+  private readonly logo: Sprite;
   private readonly progress = label("0%", 11, 0xffd66e, false);
   private readonly objective = label("Fill the board to save the cat!", 13, 0xd1dbef, true);
   private readonly cageBack: Sprite;
@@ -20,19 +20,20 @@ export class RescueHudView {
   private animationMode: "idle" | "rescue" | "still" = "idle";
 
   constructor(textures: RescueTextures) {
+    this.logo = new Sprite(textures.logo);
     this.cageBack = new Sprite(textures.cageBack);
     this.cat = new Sprite(textures.cat);
     this.cat.anchor.set(0.5, 1);
     this.cageDoor = new Sprite(textures.cageDoor);
     this.cageDoor.anchor.set(0.17, 0);
-    this.container.addChild(this.graphics, this.cageBack, this.cat, this.cageDoor, this.title, this.progress, this.objective);
+    this.container.addChild(this.graphics, this.cageBack, this.cat, this.cageDoor, this.logo, this.progress, this.objective);
   }
 
   render(layout: ResponsiveLayout, progress: number, status: GameStatus, soundState: "muted" | "ready" | "unavailable" | "waiting", time = 0, celebrationAge = -1): void {
     this.animationMode = status === "won" ? "rescue" : status === "playing" ? "idle" : "still";
     this.graphics.clear();
-    this.title.style.fontSize = layout.orientation === "portrait" ? (layout.width < 350 ? 21 : 23) : 20;
-    this.title.position.set(layout.title.x, layout.title.y);
+    this.logo.position.set(layout.logo.x, layout.logo.y);
+    this.logo.width = layout.logo.width; this.logo.height = layout.logo.height;
     this.progress.text = `${Math.round(progress * 100)}%`;
     this.progress.position.set(layout.locks.x + 96, layout.locks.y + 6);
     this.objective.style.fontSize = layout.trayMode === "row" ? 13 : 11;
@@ -40,7 +41,7 @@ export class RescueHudView {
     this.graphics.roundRect(layout.locks.x, layout.locks.y, 88, 14, 5).fill(0x40516d);
     if (progress > 0) this.graphics.roundRect(layout.locks.x, layout.locks.y, 88 * progress, 14, 5).fill(0x73d6a3);
 
-    const mute = { x: layout.trayMode === "column" ? layout.width - 50 : layout.tray.x + layout.tray.width - 44, y: 6, width: 44, height: 44 };
+    const mute = layout.speaker;
     this.muteRect = mute;
     const sx = mute.x + 11, sy = mute.y + 13;
     this.graphics.moveTo(sx, sy + 6).lineTo(sx + 5, sy + 6).lineTo(sx + 11, sy + 1)
@@ -78,7 +79,8 @@ export class RescueHudView {
   }
 
   diagnostics() {
-    return { mode: this.animationMode, bounds: { x: this.cat.x - this.cat.width / 2, y: this.cat.y - this.cat.height, width: this.cat.width, height: this.cat.height } };
+    return { mode: this.animationMode, bounds: { x: this.cat.x - this.cat.width / 2, y: this.cat.y - this.cat.height, width: this.cat.width, height: this.cat.height },
+      logoTexture: { width: this.logo.texture.width, height: this.logo.texture.height } };
   }
 }
 

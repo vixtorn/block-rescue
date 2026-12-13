@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="440" height="220" viewBox="0 0 220 110" role="img" aria-label="SAVE THE CAT!">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#fff1ca"/><stop offset=".46" stop-color="#ffda83"/><stop offset="1" stop-color="#f5b34e"/>
+    </linearGradient>
+    <path id="s" d="M19 3 17 9Q13 7 9 7 6 7 6 10 6 12 11 13 20 15 20 21 20 31 9 31 3 31 0 28L2 22Q6 25 10 25 14 25 14 22 14 20 9 19 0 17 0 11 0 1 11 1 16 1 19 3Z"/>
+    <path id="a" fill-rule="evenodd" d="M7 1H15L22 30H15L14 25H7L6 30H-1ZM10.5 9 8 20H13Z"/>
+    <path id="v" d="M-1 1H6L10.5 21 15 1H22L14 30H7Z"/>
+    <path id="e" d="M1 1H19V7H8V12H18V18H8V24H20V30H1Z"/>
+    <path id="t" d="M0 1H22V7H15V30H8V7H0Z"/>
+    <path id="h" d="M1 1H8V12H15V1H22V30H15V18H8V30H1Z"/>
+    <path id="c" d="M20 3 18 9Q15 7 12 7 6 7 6 15.5 6 24 12 24 16 24 19 22L21 28Q17 31 11 31 0 31 0 16 0 1 12 1 17 1 20 3Z"/>
+    <path id="bang" d="M3 1H11L10 21H4ZM4 24H10V30H4Z"/>
+    <g id="top" transform="translate(20 9) skewX(-6) scale(.97 .82)">
+      <use href="#s" xlink:href="#s"/><use href="#a" xlink:href="#a" x="25"/><use href="#v" xlink:href="#v" x="50"/><use href="#e" xlink:href="#e" x="76"/>
+      <use href="#t" xlink:href="#t" x="110"/><use href="#h" xlink:href="#h" x="135"/><use href="#e" xlink:href="#e" x="162"/>
+    </g>
+    <g id="bottom" transform="translate(43 43) skewX(-6) scale(1.52 1.46)">
+      <use href="#c" xlink:href="#c"/><use href="#a" xlink:href="#a" x="25"/><use href="#t" xlink:href="#t" x="49"/><use href="#bang" xlink:href="#bang" x="74"/>
+    </g>
+  </defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(3 5)" fill="#8c4828" stroke="#0b1020" stroke-width="5"><use href="#top" xlink:href="#top"/><use href="#bottom" xlink:href="#bottom"/></g>
+    <g fill="#ffe4b6" stroke="#281b23" stroke-width="4"><use href="#top" xlink:href="#top"/></g>
+    <g fill="url(#gold)" stroke="#281b23" stroke-width="4"><use href="#bottom" xlink:href="#bottom"/></g>
+    <g fill="#ffecd0" stroke="#ffecd0" stroke-width=".6"><use href="#top" xlink:href="#top"/></g>
+    <g fill="url(#gold)" stroke="#ffd781" stroke-width=".7"><use href="#bottom" xlink:href="#bottom"/></g>
+  </g>
+</svg>

@@ -101,3 +101,19 @@ test("trusted PLAY NOW opens the configured MRAID store once; Replay does not na
   expect(await page.evaluate(() => window.__mraidMock.opened)).toHaveLength(1);
   await context.close();
 });
+
+test("configured host safe areas keep branding and drag coordinates inside the playable", async ({ page }) => {
+  await page.route("**/src/platform/config.ts", route => route.fulfill({ contentType: "application/javascript", body: 'export const AD_CONFIG = { mode: "mraid", stores: {}, safeArea: { top: 20, bottom: 24 } };' }));
+  await installHost(page); await page.goto("/");
+  await expect.poll(async () => page.evaluate(() => !!window.__blockRescueDebug?.getSnapshot())).toBe(true);
+  await page.evaluate(() => { window.__mraidMock.ready(); window.__mraidMock.visible(true); });
+  const s = await snapshot(page), canvas = await page.locator("canvas").boundingBox();
+  expect(canvas).not.toBeNull(); expect(canvas!.y).toBe(20); expect(canvas!.height).toBe(800);
+  expect(s.layout.logo.y).toBeGreaterThanOrEqual(0);
+  expect(s.layout.logo.y + s.layout.logo.height).toBeLessThanOrEqual(s.layout.cat.y);
+  expect(s.layout.tray.y + s.layout.tray.height).toBeLessThanOrEqual(canvas!.height);
+  const slot=s.traySlots.find(item=>item.id==="P1")!, cell=s.layout.board.width/8;
+  await page.mouse.move(canvas!.x+slot.pieceOrigin.x+slot.cellSize/2,canvas!.y+slot.pieceOrigin.y+slot.cellSize/2);
+  await page.mouse.down(); await page.mouse.move(canvas!.x+s.layout.board.x+cell/2,canvas!.y+s.layout.board.y+cell/2,{steps:4}); await page.mouse.up();
+  expect((await snapshot(page)).occupiedCells).toBe(46);
+});

@@ -43,6 +43,9 @@ test("initial board, invalid drop, preview, pointer cancellation, and resizing",
     expect(s.layout.board.x + s.layout.board.width).toBeLessThanOrEqual(width);
     expect(s.layout.tray.x + s.layout.tray.width).toBeLessThanOrEqual(width);
     expect(s.traySlots).toHaveLength(3);
+    expect(s.kitten.logoTexture).toEqual({ width: 440, height: 220 });
+    expect(s.layout.logo.y + s.layout.logo.height).toBeLessThanOrEqual(s.layout.cat.y);
+    expect(s.layout.logo.x + s.layout.logo.width).toBeLessThanOrEqual(s.layout.speaker.x);
     expect(s.kitten.mode).toBe("idle");
     expect(s.kitten.bounds.x).toBeGreaterThanOrEqual(s.layout.cat.x);
     expect(s.kitten.bounds.y).toBeGreaterThanOrEqual(s.layout.cat.y);
@@ -130,7 +133,7 @@ test("mute suppresses new sources and survives failure and retry", async ({ page
   for (const [id,row,col] of loss) await drag(page,id,row,col);
   const after = await state(page); expect(after.status).toBe("lost");
   expect(await page.evaluate(() => (window as unknown as { oscillatorCount?: number }).oscillatorCount || 0)).toBe(count);
-  await page.mouse.click(after.layout.resultCard.x + after.layout.resultCard.width - 50, after.layout.resultCard.y + 70);
+  await page.mouse.click(after.layout.failureButton.x + after.layout.failureButton.width / 2, after.layout.failureButton.y + after.layout.failureButton.height / 2);
   expect((await state(page)).muted).toBe(true);
   await page.waitForTimeout(1800); expect((await state(page)).tutorialActive).toBe(false);
 });
@@ -148,7 +151,7 @@ test("repeated retries reuse one audio context", async ({ page }) => {
   for (let cycle=0; cycle<2; cycle++) {
     for (const [id,row,col] of loss) await drag(page,id,row,col);
     const s = await state(page); expect(s.status).toBe("lost");
-    await page.mouse.click(s.layout.resultCard.x + s.layout.resultCard.width - 50, s.layout.resultCard.y + 70);
+    await page.mouse.click(s.layout.failureButton.x + s.layout.failureButton.width / 2, s.layout.failureButton.y + s.layout.failureButton.height / 2);
   }
   expect(await page.evaluate(() => (window as unknown as { contextCount: number }).contextCount)).toBe(1);
 });
@@ -243,9 +246,19 @@ test("failure and retry recording", async ({ browser }) => {
   for (const [id,row,col] of loss) await drag(page,id,row,col);
   const failed = await state(page); expect(failed.status).toBe("lost");
   if (!process.env.P34_NO_CAPTURE) await page.screenshot({path:resolve(dir,"failed-retry.png")});
-  const card = failed.layout.resultCard;
-  await page.mouse.click(card.x + card.width - 50, card.y + 70);
+  expect(failed.resultText).toEqual({ heading: "NO MORE MOVES", message: "Give it another try!", button: "RETRY" });
+  expect(failed.ctaCount).toBe(0);
+  await page.setViewportSize({ width:844, height:390 });
+  await expect.poll(async () => (await state(page)).layout.width).toBe(844);
+  const resized = await state(page), card = resized.layout.failureCard, button = resized.layout.failureButton;
+  expect(resized.status).toBe("lost"); expect(resized.resultText).toEqual(failed.resultText);
+  expect(button.x + button.width).toBe(card.x + card.width - 16);
+  expect(button.y + button.height).toBe(card.y + card.height - 16);
+  await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2);
+  await page.mouse.down(); expect((await state(page)).retryPressed).toBe(true);
+  await page.mouse.up();
   expect((await state(page)).status).toBe("playing"); expect((await state(page)).occupiedCells).toBe(43);
+  expect((await state(page)).ctaCount).toBe(0);
   if (!process.env.P34_NO_CAPTURE) await page.screenshot({path:resolve(dir,"retry.png")});
   await page.setViewportSize({width:320,height:568}); await expect.poll(async () => (await state(page)).layout.width).toBe(320);
   if (!process.env.P34_NO_CAPTURE) await page.screenshot({path:resolve(dir,"small-mobile.png")});
