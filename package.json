@@ -7,13 +7,16 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "build:playable": "tsc --noEmit && vite build --config vite.playable.config.ts",
+    "test:playable": "playwright test --config playwright.playable.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
+    "vite-plugin-singlefile": "^2.3.3",
     "vitest": "^5.1.2"
   },
   "dependencies": {

@@ -17,5 +17,5 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedIndexedAccess": true
   },
-  "include": ["src", "tests", "e2e", "vite.config.ts", "playwright.config.ts"]
+  "include": ["src", "tests", "e2e", "playable-tests", "vite.config.ts", "vite.playable.config.ts", "playwright.config.ts", "playwright.playable.config.ts"]
 }
