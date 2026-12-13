@@ -1,6 +1,7 @@
 import { Container, Graphics, Sprite, Text, type Texture } from "pixi.js";
 import type { GameStatus } from "../game/types";
 import type { Point, Rect, ResponsiveLayout } from "../layout/ResponsiveLayout";
+import { RESCUE, easedProgress } from "../fx/RescueTimeline";
 
 export interface RescueTextures { readonly cat: Texture; readonly cageBack: Texture; readonly cageDoor: Texture }
 
@@ -14,16 +15,21 @@ export class RescueHudView {
   private readonly cageDoor: Sprite;
   private readonly cat: Sprite;
   private muteRect: Rect | null = null;
+  private previousProgress = 0;
+  private reactionUntil = 0;
+  private animationMode: "idle" | "rescue" | "still" = "idle";
 
   constructor(textures: RescueTextures) {
     this.cageBack = new Sprite(textures.cageBack);
     this.cat = new Sprite(textures.cat);
+    this.cat.anchor.set(0.5, 1);
     this.cageDoor = new Sprite(textures.cageDoor);
     this.cageDoor.anchor.set(0.17, 0);
     this.container.addChild(this.graphics, this.cageBack, this.cat, this.cageDoor, this.title, this.progress, this.objective);
   }
 
-  render(layout: ResponsiveLayout, progress: number, status: GameStatus, soundState: "muted" | "ready" | "unavailable" | "waiting", time = 0, rescueProgress = 1): void {
+  render(layout: ResponsiveLayout, progress: number, status: GameStatus, soundState: "muted" | "ready" | "unavailable" | "waiting", time = 0, celebrationAge = -1): void {
+    this.animationMode = status === "won" ? "rescue" : status === "playing" ? "idle" : "still";
     this.graphics.clear();
     this.title.style.fontSize = layout.orientation === "portrait" ? (layout.width < 350 ? 21 : 23) : 20;
     this.title.position.set(layout.title.x, layout.title.y);
@@ -52,17 +58,27 @@ export class RescueHudView {
     const rect = layout.cat;
     this.cageBack.position.set(rect.x, rect.y);
     this.cageBack.width = rect.width; this.cageBack.height = rect.height;
-    this.cat.width = rect.width * 0.95; this.cat.height = rect.height * 0.95;
-    const escape = status === "won" ? rescueProgress : 0;
-    this.cat.position.set(rect.x + rect.width * (0.025 + 0.38 * escape), rect.y - rect.height * 0.03 + Math.sin(time * (escape ? 5 : 2)) * (escape ? 2 : 0.5));
+    if (progress < this.previousProgress) this.reactionUntil = 0;
+    if (status === "playing" && ((this.previousProgress < 0.5 && progress >= 0.5) || (this.previousProgress < 0.85 && progress >= 0.85))) this.reactionUntil = time + 0.45;
+    this.previousProgress = progress;
+    const door = status === "won" ? easedProgress(celebrationAge, RESCUE.door, RESCUE.kitten) : 0;
+    const escape = status === "won" ? easedProgress(celebrationAge, RESCUE.kitten, 2.75) : 0;
+    const breathing = status === "playing" ? 1 + 0.008 * Math.sin(time * Math.PI * 2 / 2.6) : 1;
+    const reaction = status === "playing" && time < this.reactionUntil ? Math.sin((this.reactionUntil - time) / 0.45 * Math.PI) : 0;
+    const size = Math.min(rect.width, rect.height) * 0.84 * breathing;
+    this.cat.width = size; this.cat.height = size;
+    this.cat.position.set(rect.x + rect.width * (0.5 + 0.38 * escape), rect.y + rect.height * 0.925 + (size - Math.min(rect.width, rect.height) * 0.84) * 0.1 - Math.sin(escape * Math.PI) * rect.height * 0.15 - reaction * rect.height * 0.015);
     this.cageDoor.position.set(rect.x + rect.width * 0.17, rect.y);
-    this.cageDoor.width = rect.width * (1 - 0.9 * escape); this.cageDoor.height = rect.height;
-    this.cat.tint = progress > 0.7 ? 0xfff4df : 0xffffff;
+    this.cageDoor.width = rect.width * (1 - 0.8 * door); this.cageDoor.height = rect.height;
   }
 
   hitMute(point: Point): boolean {
     const r = this.muteRect;
     return !!r && point.x >= r.x && point.x <= r.x + r.width && point.y >= r.y && point.y <= r.y + r.height;
+  }
+
+  diagnostics() {
+    return { mode: this.animationMode, bounds: { x: this.cat.x - this.cat.width / 2, y: this.cat.y - this.cat.height, width: this.cat.width, height: this.cat.height } };
   }
 }
 

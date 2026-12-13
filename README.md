@@ -12,4 +12,6 @@ npm run test:e2e
 npm run build
 ```
 
-The Vite build currently emits a multi-file web application. This is a work-in-progress portfolio demo; MRAID and single-file ad export are not implemented. Physical-device verification is pending. Artwork and sound provenance are documented in [ASSETS.md](ASSETS.md).
+The P3.5.2 Vite production build emits a multi-file web application totaling 701,874 raw bytes. This is a work-in-progress portfolio demo; MRAID and single-file ad export are not implemented. Physical-device verification is pending. Artwork and sound provenance are documented in [ASSETS.md](ASSETS.md).
+
+The P3.5.2 victory card's PLAY NOW action emits the `block-rescue:cta` browser event and reports that no store destination is configured. Replay resets the puzzle and preserves the sound preference. No advertising integration or external redirect is included.

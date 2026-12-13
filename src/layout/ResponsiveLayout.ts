@@ -23,6 +23,7 @@ export interface ResponsiveLayout {
   readonly instruction: Rect;
   readonly resultCard: Rect;
   readonly resultButton: Rect;
+  readonly resultReplay: Rect;
 }
 
 export function computeResponsiveLayout(width: number, height: number): ResponsiveLayout {
@@ -40,16 +41,16 @@ export function computeResponsiveLayout(width: number, height: number): Responsi
       title: shift(base.title), restartButton: shift(base.restartButton), locks: shift(base.locks),
       cat: shift(base.cat), objective: shift(base.objective), board: shift(base.board),
       tray: shift(base.tray), instruction: shift(base.instruction), resultCard: shift(base.resultCard),
-      resultButton: shift(base.resultButton) };
+      resultButton: shift(base.resultButton), resultReplay: shift(base.resultReplay) };
   }
 
   if (orientation === "portrait") {
     const tall = safeHeight >= 700;
-    const catSize = tall ? Math.min(130, safeHeight * 0.155) : Math.min(84, safeHeight * 0.15);
+    const catSize = tall ? Math.min(140, safeHeight * 0.16) : Math.min(84, safeHeight * 0.15);
     const catY = 42;
     const progressY = catY + catSize + 6;
     const boardSize = Math.min(safeWidth - 32, safeHeight * (tall ? 0.46 : 0.48), 480);
-    const boardY = Math.max(progressY + 38, (safeHeight - (boardSize + 100)) / 2 + Math.min(24, Math.max(0, (safeHeight - 700) * 0.12)));
+    const boardY = Math.max(progressY + 38, (safeHeight - (boardSize + 100)) / 2 + Math.min(45, Math.max(0, (safeHeight - 700) * 0.2)));
     const trayY = boardY + boardSize + 12;
     const cardWidth = Math.min(safeWidth - 32, 420);
     const cardHeight = 190;
@@ -74,8 +75,9 @@ export function computeResponsiveLayout(width: number, height: number): Responsi
         x: cardX + (cardWidth - 190) / 2,
         y: cardY + 124,
         width: 190,
-        height: 44,
+        height: 50,
       },
+      resultReplay: { x: cardX + (cardWidth - 110) / 2, y: cardY + cardHeight + 4, width: 110, height: 44 },
     };
   }
 
@@ -111,8 +113,9 @@ export function computeResponsiveLayout(width: number, height: number): Responsi
       x: cardX + (cardWidth - 190) / 2,
       y: cardY + 124,
       width: 190,
-      height: 44,
+      height: 50,
     },
+    resultReplay: { x: cardX + (cardWidth - 110) / 2, y: cardY + cardHeight + 4, width: 110, height: 44 },
   };
 }
 

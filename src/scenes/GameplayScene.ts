@@ -12,6 +12,7 @@ import { ResultScene } from "./ResultScene";
 import { TutorialView } from "../ui/TutorialView";
 import { EffectsController } from "../fx/EffectsController";
 import { AudioController } from "../audio/AudioController";
+import { RESCUE, easedProgress } from "../fx/RescueTimeline";
 
 export class GameplayScene {
   readonly container = new Container();
@@ -28,9 +29,13 @@ export class GameplayScene {
   private elapsed = 0;
   private hudElapsed = 0;
   private celebrationCount = 0;
+  private ctaCount = 0;
+  private readonly celebrationSounds: string[] = [];
+  private celebrationColors: readonly (readonly (number | null)[])[] = [];
   private layout: ResponsiveLayout;
 
-  constructor(canvas: HTMLCanvasElement, width: number, height: number, handTexture: Texture, rescueTextures: RescueTextures) {
+  constructor(canvas: HTMLCanvasElement, width: number, height: number, handTexture: Texture, rescueTextures: RescueTextures,
+    private readonly onCta: () => void = () => window.dispatchEvent(new CustomEvent("block-rescue:cta"))) {
     this.layout = computeResponsiveLayout(width, height);
     this.tutorial = new TutorialView(handTexture);
     this.hudView = new RescueHudView(rescueTextures);
@@ -67,7 +72,7 @@ export class GameplayScene {
         if (kind === "place" && result?.accepted) {
           this.boardView.colorCells(result.placedCells, PIECE_COLORS[result.pieceId]);
           if (result.completedRows.length) this.audio.play("row");
-          if (result.status === "won" && this.effects.age < 0) { this.celebrationCount++; this.effects.start(); this.audio.play("complete"); }
+          if (result.status === "won" && this.effects.age < 0) { this.celebrationCount++; this.celebrationColors = this.boardView.getColors(); this.effects.start(); }
           if (result.status === "lost") this.audio.play("failure");
         }
       },
@@ -83,6 +88,7 @@ export class GameplayScene {
   reset(): void {
     this.dragController.cancel();
     this.effects.reset(); this.audio.stopVoices();
+    this.resultScene.reset(); this.celebrationSounds.length = 0; this.celebrationColors = [];
     this.boardView.resetColors();
     this.celebrationCount = 0;
     this.tutorial.reset();
@@ -103,15 +109,17 @@ export class GameplayScene {
     this.hudElapsed += deltaSeconds;
     if (this.hudElapsed >= 1 / 15) {
       this.hudElapsed = 0;
-      this.hudView.render(this.layout, this.session.progress, this.effects.age >= 1.65 ? this.session.status : "playing", this.audio.state, this.elapsed, Math.min(1, Math.max(0, (this.effects.age - 1.65) / 0.65)));
+      this.hudView.render(this.layout, this.session.progress, this.session.status, this.audio.state, this.elapsed, this.effects.age);
     }
     this.dragController.update(deltaSeconds);
     const previousAge = this.effects.age;
-    this.effects.update(deltaSeconds, this.layout);
-    if (this.session.status === "won" && previousAge >= 0 && previousAge < 2.3) {
-      if (previousAge < 0.85 && this.effects.age >= 0.85) this.audio.play("cascade");
-      if (previousAge < 1.65 && this.effects.age >= 1.65) { this.audio.play("cage"); this.audio.play("meow"); }
-      if (previousAge < 2.3 && this.effects.age >= 2.3) this.audio.play("victory");
+    this.effects.update(deltaSeconds, this.layout, this.celebrationColors);
+    if (this.session.status === "won" && previousAge >= 0 && previousAge < RESCUE.end) {
+      const playAt = (at: number, sound: "complete" | "cascade" | "cage" | "meow" | "victory") => {
+        if (previousAge < at && this.effects.age >= at) { this.audio.play(sound); this.celebrationSounds.push(sound); }
+      };
+      playAt(RESCUE.wave, "complete"); playAt(RESCUE.cascade, "cascade"); playAt(RESCUE.door, "cage");
+      playAt(RESCUE.kitten, "meow"); playAt(RESCUE.kitten, "victory");
       this.renderState();
     }
     this.tutorial.update(deltaSeconds, this.layout, this.trayView.getSlot("P1"),
@@ -127,6 +135,11 @@ export class GameplayScene {
       queue: this.session.queuedPieceIds,
       celebrationAge: this.effects.age,
       celebrationCount: this.celebrationCount,
+      celebrationSounds: [...this.celebrationSounds],
+      ctaCount: this.ctaCount,
+      resultVisible: this.resultScene.container.visible,
+      ctaFeedbackVisible: this.resultScene.demoFeedbackVisible,
+      kitten: this.hudView.diagnostics(),
       boardRows: boardToRows(this.session.getBoard()),
       boardColors: this.boardView.getColors(),
       remainingPieces: this.session.remainingPieceIds,
@@ -142,26 +155,24 @@ export class GameplayScene {
 
   private renderState(): void {
     const board = this.session.getBoard();
-    if (this.session.status === "won" && this.effects.age >= 0.85) {
-      const rows = Math.min(8, Math.floor((this.effects.age - 0.85) / 0.1) + 1);
-      for (let row = 0; row < rows; row++) board[row]!.fill(false);
-    }
-    this.boardView.render(this.layout, board, null);
+    this.boardView.render(this.layout, board, null, this.session.status === "won" ? this.effects.age : -1);
     this.trayView.render(this.layout, this.session.remainingPieceIds);
-    this.hudView.render(this.layout, this.session.progress, this.session.status === "won" && this.effects.age < 1.65 ? "playing" : this.session.status, this.audio.state, this.elapsed, Math.min(1, Math.max(0, (this.effects.age - 1.65) / 0.65)));
-    this.resultScene.render(this.layout, this.session.status === "won" && this.effects.age < 2.3 ? "playing" : this.session.status);
+    this.hudView.render(this.layout, this.session.progress, this.session.status, this.audio.state, this.elapsed, this.effects.age);
+    this.resultScene.render(this.layout, this.session.status === "won" && this.effects.age < RESCUE.endCard ? "playing" : this.session.status,
+      easedProgress(this.effects.age, RESCUE.endCard, RESCUE.end));
   }
 
   private isUiPoint(point: Point): boolean {
     return this.session.status === "playing"
       ? this.hudView.hitMute(point)
-      : (this.session.status === "lost" || this.effects.age >= 2.3) && this.resultScene.hitButton(point);
+      : (this.session.status === "lost" || this.effects.age >= RESCUE.endCard) && this.resultScene.actionAt(point) !== null;
   }
 
   private activateUiPoint(point: Point): void {
-    if (this.session.status !== "playing" && this.resultScene.hitButton(point)) {
-      this.reset();
-    }
+    if (this.session.status === "playing" || (this.session.status === "won" && this.effects.age < RESCUE.endCard)) return;
+    const action = this.resultScene.actionAt(point);
+    if (action === "replay" || (action === "primary" && this.session.status === "lost")) this.reset();
+    else if (action === "primary") { this.ctaCount++; this.onCta(); this.resultScene.showDemoFeedback(); this.renderState(); }
   }
 }
 
@@ -172,6 +183,11 @@ export interface GameDebugSnapshot {
   readonly queue: readonly PieceId[];
   readonly celebrationAge: number;
   readonly celebrationCount: number;
+  readonly celebrationSounds: readonly string[];
+  readonly ctaCount: number;
+  readonly resultVisible: boolean;
+  readonly ctaFeedbackVisible: boolean;
+  readonly kitten: ReturnType<RescueHudView["diagnostics"]>;
   readonly boardRows: readonly string[];
   readonly boardColors: readonly (readonly (number | null)[])[];
   readonly remainingPieces: readonly PieceId[];

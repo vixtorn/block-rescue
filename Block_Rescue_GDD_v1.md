@@ -49,7 +49,9 @@ Winning anchors: P1 (0,0), P4 (7,0), P2 (5,0), P5 (0,6), P3 (0,3), P6 (3,5), P7 
 
 Use a compact progress indicator, cat and cage, visible tray, green/red previews, and a short objective. A failed state keeps the board visible with a Retry action. The success overlay follows the board celebration. Audio is optional and attempts to start only after user interaction; it must represent actual readiness, respect user mute, and stop when hidden.
 
-TypeScript strict, PixiJS v8, Vite, Vitest, and Playwright. `GridEngine` and `GameSession` remain independent of PixiJS. Portrait and landscape use one responsive layout. Target a later Unity Ads profile with no network requests, MRAID provided by the host, and a single-file export; these platform features are not part of P3.2.
+After the final placement, a highlight wave leads into a presentation-only row cascade, then the cage opens and the kitten hops free. The end card enters at approximately 2.85 seconds and features the kitten, “CAT RESCUED!”, “You saved the cat!”, PLAY NOW, and Replay. In this local demo PLAY NOW emits a `block-rescue:cta` intent and displays that the store destination is not configured; Replay resets the puzzle while retaining mute preference and does not restart the tutorial.
+
+TypeScript strict, PixiJS v8, Vite, Vitest, and Playwright. `GridEngine` and `GameSession` remain independent of PixiJS. Portrait and landscape use one responsive layout. P3.5.2 remains a multi-file local demo; MRAID, a store destination, and single-file export belong to a later phase.
 
 ## Quality gates
 

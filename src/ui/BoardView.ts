@@ -2,6 +2,7 @@ import { Container, Graphics } from "pixi.js";
 import type { Point, ResponsiveLayout } from "../layout/ResponsiveLayout";
 import type { BoardState, Position } from "../game/types";
 import { drawBlock } from "./drawBlock";
+import { RESCUE, easedProgress } from "../fx/RescueTimeline";
 
 export interface PlacementPreview {
   readonly cells: readonly Position[];
@@ -25,7 +26,7 @@ export class BoardView {
   resetColors(): void { this.colors = Array.from({ length: 8 }, () => Array<number | null>(8).fill(null)); }
   getColors(): (number | null)[][] { return this.colors.map(row => [...row]); }
 
-  render(layout: ResponsiveLayout, board: BoardState, preview: PlacementPreview | null): void {
+  render(layout: ResponsiveLayout, board: BoardState, preview: PlacementPreview | null, celebrationAge = -1): void {
     this.layout = layout;
     const { x, y, width } = layout.board;
     const cellSize = width / 8;
@@ -41,10 +42,13 @@ export class BoardView {
         const cellY = row * cellSize + gap;
         const cellWidth = cellSize - gap * 2;
         const occupied = board[row]?.[col] === true;
+        this.graphics.roundRect(cellX, cellY, cellWidth, cellWidth, Math.max(2, cellSize * 0.08)).fill(0x40516d);
         if (occupied) {
-          drawBlock(this.graphics, cellX, cellY, cellWidth, this.colors[row]?.[col] ?? 0x438ad8);
-        } else {
-          this.graphics.roundRect(cellX, cellY, cellWidth, cellWidth, Math.max(2, cellSize * 0.08)).fill(0x40516d);
+          const clear = celebrationAge < 0 ? 0 : easedProgress(celebrationAge, RESCUE.cascade + row * 0.085, RESCUE.cascade + row * 0.085 + 0.29);
+          if (clear < 1) {
+            const size = cellWidth * (1 - clear);
+            drawBlock(this.graphics, cellX + (cellWidth - size) / 2, cellY + (cellWidth - size) / 2 + clear * cellSize * 0.12, size, this.colors[row]?.[col] ?? 0x438ad8);
+          }
         }
       }
     }

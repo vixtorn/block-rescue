@@ -43,6 +43,11 @@ test("initial board, invalid drop, preview, pointer cancellation, and resizing",
     expect(s.layout.board.x + s.layout.board.width).toBeLessThanOrEqual(width);
     expect(s.layout.tray.x + s.layout.tray.width).toBeLessThanOrEqual(width);
     expect(s.traySlots).toHaveLength(3);
+    expect(s.kitten.mode).toBe("idle");
+    expect(s.kitten.bounds.x).toBeGreaterThanOrEqual(s.layout.cat.x);
+    expect(s.kitten.bounds.y).toBeGreaterThanOrEqual(s.layout.cat.y);
+    expect(s.kitten.bounds.x + s.kitten.bounds.width).toBeLessThanOrEqual(s.layout.cat.x + s.layout.cat.width);
+    expect(s.kitten.bounds.y + s.kitten.bounds.height).toBeLessThanOrEqual(s.layout.cat.y + s.layout.cat.height);
   }
   expect(errors).toEqual([]);
 });
@@ -158,14 +163,34 @@ test("touch pointer placement works with finger offset", async ({ browser }) => 
 test("two win and replay cycles each run one celebration", async ({ page }) => {
   test.setTimeout(60_000);
   await open(page);
+  await page.evaluate(() => { (window as unknown as { ctaEvents: number }).ctaEvents = 0; window.addEventListener("block-rescue:cta", () => (window as unknown as { ctaEvents: number }).ctaEvents++); });
+  await page.mouse.click(8, 8);
+  await expect.poll(async () => (await state(page)).audioState).toBe("ready");
+  const initial = await state(page);
+  await page.mouse.click(initial.layout.tray.x + initial.layout.tray.width - 22, 28);
+  expect((await state(page)).muted).toBe(true);
   for (let cycle=0; cycle<2; cycle++) {
     for (const [id,row,col] of win) await drag(page,id,row,col);
     expect((await state(page)).celebrationCount).toBe(1);
-    await expect.poll(async () => (await state(page)).celebrationAge, { timeout: 6000 }).toBeGreaterThanOrEqual(2.3);
-    const button = (await state(page)).layout.resultButton;
+    expect((await state(page)).kitten.mode).toBe("rescue");
+    expect((await state(page)).resultVisible).toBe(false);
+    expect((await state(page)).boardRows.every(row => row === "########")).toBe(true);
+    await page.setViewportSize({ width: 844, height: 390 });
+    expect((await state(page)).celebrationCount).toBe(1);
+    await expect.poll(async () => (await state(page)).celebrationAge, { timeout: 6000 }).toBeGreaterThanOrEqual(2.85);
+    expect((await state(page)).celebrationSounds).toEqual(["complete", "cascade", "cage", "meow", "victory"]);
+    const primary = (await state(page)).layout.resultButton;
+    await page.mouse.click(primary.x + primary.width / 2, primary.y + primary.height / 2);
+    expect((await state(page)).ctaFeedbackVisible).toBe(true);
+    expect((await state(page)).status).toBe("won");
+    expect(await page.evaluate(() => (window as unknown as { ctaEvents: number }).ctaEvents)).toBe(cycle + 1);
+    const button = (await state(page)).layout.resultReplay;
     await page.mouse.click(button.x + button.width/2, button.y + button.height/2);
     expect((await state(page)).celebrationCount).toBe(0);
     expect((await state(page)).progress).toBe(0);
+    expect((await state(page)).kitten.mode).toBe("idle");
+    expect((await state(page)).muted).toBe(true);
+    expect((await state(page)).tutorialActive).toBe(false);
   }
 });
 
@@ -200,10 +225,10 @@ test("win, full-board celebration and replay recording", async ({ browser }) => 
   await expect.poll(async () => (await state(page)).celebrationAge, { intervals:[50] }).toBeGreaterThanOrEqual(1.7);
   if (!process.env.P34_NO_CAPTURE) await page.screenshot({ path:resolve(dir,"cage-opening.png") });
   if (!process.env.P34_NO_CAPTURE) await page.screenshot({ path:resolve(dir,"cat-rescued.png") });
-  await expect.poll(async () => (await state(page)).celebrationAge, { intervals:[50] }).toBeGreaterThanOrEqual(2.3);
+  await expect.poll(async () => (await state(page)).celebrationAge, { intervals:[50] }).toBeGreaterThanOrEqual(2.85);
   if (!process.env.P34_NO_CAPTURE) await page.screenshot({ path:resolve(dir,"win-endcard.png") });
-  expect((await state(page)).celebrationAge).toBeGreaterThanOrEqual(2.3);
-  const result = await state(page); const button = result.layout.resultButton;
+  expect((await state(page)).celebrationAge).toBeGreaterThanOrEqual(2.85);
+  const result = await state(page); const button = result.layout.resultReplay;
   await page.mouse.click(button.x + button.width/2, button.y + button.height/2);
   expect((await state(page)).progress).toBe(0);
   expect((await state(page)).boardColors.flat().every(value => value === null)).toBe(true);

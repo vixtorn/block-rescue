@@ -10,7 +10,7 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:4173",
     browserName: "chromium",
     viewport: { width: 390, height: 844 },
-    screenshot: "only-on-failure",
+    screenshot: process.env.P34_NO_CAPTURE ? "off" : "only-on-failure",
   },
   webServer: {
     command: "npm run dev -- --host 127.0.0.1 --port 4173 --strictPort",

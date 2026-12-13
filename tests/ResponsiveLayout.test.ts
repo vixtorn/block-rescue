@@ -3,6 +3,7 @@ import { computeResponsiveLayout } from "../src/layout/ResponsiveLayout";
 
 const VIEWPORTS = [
   { width: 320, height: 568, orientation: "portrait" },
+  { width: 320, height: 844, orientation: "portrait" },
   { width: 360, height: 640, orientation: "portrait" },
   { width: 390, height: 844, orientation: "portrait" },
   { width: 412, height: 915, orientation: "portrait" },
@@ -32,5 +33,8 @@ describe("ResponsiveLayout", () => {
     }
     expect(layout.restartButton.x + layout.restartButton.width).toBeLessThanOrEqual(viewport.width);
     expect(layout.resultButton.x + layout.resultButton.width).toBeLessThanOrEqual(viewport.width);
+    expect(layout.resultButton.height).toBeGreaterThanOrEqual(48);
+    expect(layout.resultReplay.height).toBeGreaterThanOrEqual(44);
+    expect(layout.resultReplay.y + layout.resultReplay.height).toBeLessThanOrEqual(viewport.height);
   });
 });
