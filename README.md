@@ -1,31 +1,79 @@
-# Block Rescue: Save the Cat!
+<h1 align="center">Block Rescue: Save the Cat!</h1>
+<p align="center">Interactive HTML5 Playable Ad</p>
+<p align="center"><a href="https://block-rescue-swart.vercel.app/"><strong>Play the live demo →</strong></a></p>
+<p align="center">
+  <img alt="TypeScript strict mode" src="https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat" />
+  <img alt="PixiJS version 8" src="https://img.shields.io/badge/PixiJS-v8-E91E63?style=flat" />
+  <img alt="Vite" src="https://img.shields.io/badge/Vite-Build-646CFF?style=flat" />
+  <img alt="MRAID integration" src="https://img.shields.io/badge/MRAID-Integration-3C6E71?style=flat" />
+</p>
 
-**[Play the live demo on Vercel](https://block-rescue-swart.vercel.app/)**
+## Gameplay showcase
 
-Portfolio release — a publicly accessible, standalone HTML5 playable ad. No installation or sign-in is required.
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/gameplay.webp" alt="Initial puzzle board with the kitten in its cage and three available pieces" width="100%" /><br /><sub>Gameplay</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/victory.webp" alt="Cat rescued victory screen with Play Now and Replay actions" width="100%" /><br /><sub>Victory</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/retry.webp" alt="No More Moves panel with the Retry button" width="100%" /><br /><sub>Retry</sub></td>
+  </tr>
+</table>
 
-A portrait-first HTML5 playable ad: fit seven fixed pieces into an 8×8 board to rescue a kitten. Pieces are replenished from a deterministic queue; an incomplete board with no legal move ends the game.
+## About the project
 
-Built with TypeScript, PixiJS v8, Vite, Vitest and Playwright. The gameplay engine is independent of rendering.
+Block Rescue is a portrait-first playable ad built around a compact block-placement puzzle. Drag seven deterministic pieces onto an 8×8 board and fill every cell to free the kitten. A full board starts the rescue celebration; a board with no legal move shows a failure panel and Retry. Replay returns to the original puzzle after a win.
+
+## Technical highlights
+
+- **TypeScript and PixiJS v8** power the interface, drag interactions, and portrait-first responsive rendering.
+- An independent gameplay engine handles deterministic pieces, collision checks, board state, and genuine win and loss conditions.
+- A coordinated rescue sequence combines the board cascade, cage opening, kitten animation, and Web Audio effects.
+- A lightweight MRAID bridge handles host readiness, viewability, audio suppression, and player-initiated CTA routing.
+- Vite produces both a conventional web build and a self-contained, offline-capable HTML playable.
+
+## Architecture
+
+| Area | Responsibility |
+| --- | --- |
+| `src/game/` | `GridEngine` validates placements; `GameSession` owns the board, piece queue, progress, and outcome. |
+| `src/scenes/`, `src/ui/`, `src/input/` | PixiJS scenes and views render the game and connect pointer input to session actions. |
+| `src/fx/`, `src/audio/` | The rescue timeline and effects coordinate presentation and sound independently of the winning board. |
+| `src/platform/` | Browser-demo and MRAID bridges manage host lifecycle and CTA behavior. |
+| `src/layout/` | Shared responsive geometry keeps rendering, controls, and drag mapping aligned. |
+
+## Build and run
+
+Install dependencies and start the local development server:
 
 ```sh
 npm ci
 npm run dev -- --host 127.0.0.1 --port 5173
+```
+
+Build either output:
+
+```sh
+npm run build           # Standard multi-file Vite build in dist/
+npm run build:playable  # Standalone dist-playable/index.html
+```
+
+The standalone file can be opened directly in a browser. Run the checks with:
+
+```sh
 npm test
 npm run test:e2e
-npm run build
-npm run build:playable
 npm run test:playable
 ```
 
-`npm run build` produces the ordinary multi-file `dist/` build. `npm run build:playable` produces `dist-playable/index.html` (759,873 bytes for this checkpoint). Open that file directly in a browser for standalone review; run `npm ci` and the build command above to regenerate it. `npm run test:playable` validates and exercises the built file in isolated file and offline HTTP environments. Artwork and sound provenance are documented in [ASSETS.md](ASSETS.md).
+Build the standalone artifact before running `test:playable`; build the standard output as well to include its optional rendering check.
 
-P4.2.1 adds an original, path-based Street Arcade logo and a restrained NO MORE MOVES panel with a bottom-right RETRY action. Both passed the user's manual visual acceptance.
+## Quality and delivery
 
-In an ordinary browser, PLAY NOW emits the `block-rescue:cta` event and reports that no store destination is configured. Replay resets the puzzle and preserves the sound preference.
+At the verified production runtime checkpoint [`5f80892`](https://github.com/vixtorn/block-rescue/commit/5f80892f31762a48c50307dd5ce891ef1f40e424), **55 automated tests passed**: 28 unit, 20 end-to-end, and 7 standalone checks. These are checkpoint results, not a new test run for this documentation update.
 
-In a host that supplies a valid MRAID interface, the bridge waits for readiness and viewability, and pauses input, animation, and audio while hidden. Set `mode` to `mraid` in `src/platform/config.ts` to fail closed when a host is required; `auto` detects a provided host, while `demo` explicitly selects browser behavior. Set verified Android and iOS HTTPS store URLs in that trusted configuration before using the real CTA. They are currently absent, so no store will open. Host-specific top and bottom safe-area insets can also be configured there; the default zero insets require validation and configuration for the target ad unit.
+The standalone HTML measured **759,873 bytes** (approximately **742.06 KiB**) and was verified offline. The public [Vercel demo](https://block-rescue-swart.vercel.app/) serves the approved runtime; its HTML was verified against the local standalone artifact.
 
-The standalone artifact has been published as a portfolio demo, not as an advertising-network-certified or campaign-ready creative. The verified production runtime is based on commit `5f80892f31762a48c50307dd5ce891ef1f40e424`. At that checkpoint, 28 unit tests, 20 end-to-end tests and 7 standalone tests passed. The live HTML matched the approved standalone artifact byte-for-byte. Configured stores, safe-area validation, real SDK testing, iOS mute-switch behavior and physical-device testing remain necessary. The mock host in `tests/AdBridge.test.ts`, `e2e/mraid.spec.ts` and the standalone checks is test-only.
+## Known limitations
 
-The existing WebP artwork is unsupported on iOS 13; a lossless PNG encoding of the same artwork is the minimal compatibility remedy. The existing Ogg meow also needs validation or a compatible audio encoding on older iOS WebViews. The standalone JavaScript target is Chrome 67 and Safari 14, but transpilation does not establish device support: browser APIs, WebGL and media decoding still require real-device testing.
+The playable has not been certified by a commercial advertising network or tested in a real advertising SDK. Physical-device performance and legacy iOS compatibility remain unverified; the existing WebP artwork and Ogg audio need particular attention on older iOS versions. Real app-store destinations are not configured, and host-specific safe areas require validation. In the browser demo, PLAY NOW reports that no store destination is configured; Replay remains available.
+
+See [asset provenance and audio verification](ASSETS.md) and the [game design document](Block_Rescue_GDD_v1.md) for further details.
